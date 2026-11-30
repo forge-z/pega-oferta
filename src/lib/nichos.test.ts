@@ -51,3 +51,8 @@ test("outros falsos positivos: natura, bebedouro, jogo de cama, milhao", () => {
   assert.ok(nichos("Jogo para PS5 God of War").includes("games"));
   assert.ok(!nichos("Premio de 1 Milhao").includes("viagem"));
 });
+
+test("campainha e moveis entram em casa (apontado pelo plantao)", () => {
+  assert.deepEqual(classificarNichos("Campainha Sem Fio Com Bateria Cib 101s Branca"), ["casa"]);
+  assert.deepEqual(classificarNichos("Guarda-roupa Closet Modulado Valencia 199cm"), ["casa"]);
+});

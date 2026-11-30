@@ -67,6 +67,8 @@ export const NICHOS: Nicho[] = [
       "lava-louca", "jogo de cama", "lencol", "toalha", "travesseiro", "edredom", "colchao", "sofa", "cadeira",
       "mesa!", "tapete", "cortina", "luminaria", "faqueiro", "talheres", "pote", "garrafa termica", "chaleira",
       "sanduicheira", "mixer", "purificador", "ferro de passar",
+      "campainha", "interfone", "fechadura", "guarda-roupa", "guarda roupa", "closet", "armario", "estante",
+      "rack", "escrivaninha", "buffet", "sofa-cama",
     ],
     fontes: [
       promobit("eletrodomesticos", "Eletrodomésticos"),
