@@ -111,7 +111,7 @@ export const NICHOS: Nicho[] = [
     id: "bebes",
     nome: "Bebês & Crianças",
     palavras: [
-      "bebe", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "reborn", "crianca", "brinquedo", "lego", "boneca", "barbie",
+      "bebe", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "reborn", "cadeira para auto", "cadeira auto", "bebe conforto", "crianca", "brinquedo", "lego", "boneca", "barbie",
       "hot wheels", "carrinho de bebe", "mamadeira", "chupeta", "lenco umedecido", "berco", "cadeirinha",
       "fisher-price", "mega bloks",
       // brinquedos que nao traziam o vocabulario de bebe e ficavam sem nicho
