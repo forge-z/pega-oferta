@@ -326,6 +326,47 @@ app.get("/session-check-status", async (_req, res) => {
   }
 });
 
+app.get("/meta", requireSecret, async (req, res) => {
+  const alvo = String(req.query.url || "").trim();
+  if (!/^https?:\/\//i.test(alvo)) return res.status(400).json({ error: "url invalida" });
+  try {
+    const context = await abrirContexto();
+    const pg = await context.newPage();
+    try {
+      await pg.goto(alvo, { waitUntil: "domcontentloaded", timeout: 35000 });
+      await pg.waitForTimeout(1500);
+      const dados = await pg.evaluate(() => {
+        const meta = (sel) => {
+          const el = document.querySelector(sel);
+          return el ? el.getAttribute("content") || "" : "";
+        };
+        let titulo = meta('meta[property="og:title"]');
+        let preco = meta('meta[property="product:price:amount"]') || meta('meta[property="og:price:amount"]') || "";
+        let imagem = meta('meta[property="og:image"]');
+        if (!titulo) {
+          const h1 = document.querySelector("h1.ui-pdp-title") || document.querySelector("h1");
+          titulo = h1 ? h1.textContent.trim() : "";
+        }
+        if (!preco) {
+          const frac = document.querySelector(".ui-pdp-price__second-line .andes-money-amount__fraction");
+          const cents = document.querySelector(".ui-pdp-price__second-line .andes-money-amount__cents");
+          if (frac) preco = frac.textContent.trim() + (cents ? "," + cents.textContent.trim() : "");
+        }
+        if (!imagem) {
+          const img = document.querySelector("img.ui-pdp-image") || document.querySelector("#landingImage");
+          imagem = img ? img.getAttribute("src") || "" : "";
+        }
+        return { titulo, preco, imagem, url: location.href };
+      });
+      return res.json(dados);
+    } finally {
+      await pg.close().catch(() => {});
+    }
+  } catch (e) {
+    return res.status(500).json({ error: String(e.message).slice(0, 160) });
+  }
+});
+
 app.get("/session-check", requireSecret, async (_req, res) => {
   try {
     const p = await abaDoPainel();
