@@ -8,7 +8,6 @@ import {
 } from "./db";
 import { formatarMensagemOferta } from "./parser";
 import { detectarLoja, linkComTagDoUsuario, linkDeLojaOficial } from "./afiliado";
-import { linkCurto } from "./link-curto";
 import { credenciaisShopee } from "./shopee-api";
 import { cabecalhosWhatsapp } from "./segredo-interno";
 
@@ -206,11 +205,9 @@ async function enviarParaConexao(
  * URL com a tag e trocada pelo nosso dominio curto, que conta o clique.
  */
 function ofertaParaMensagem(oferta: Oferta): Oferta {
-  if (detectarLoja(oferta.url_afiliado) === "mercadolivre") return oferta;
-  // Testado no aparelho: o link cru do Amazon abre na WEB, e o nosso curto abre
-  // no APP (o clique passa pelo sistema, que resolve o universal link). Entao
-  // fora do ML a mensagem sempre leva o link curto.
-  return { ...oferta, url_afiliado: linkCurto(oferta.id, oferta.url_afiliado) };
+  // O grupo recebe o link da PROPRIA loja: Amazon e Shopee diretos (ja com a tag da
+  // marca) e o Mercado Livre no meli.la oficial. Link do app nao vai mais para o grupo.
+  return oferta;
 }
 
 export async function dispararOferta(

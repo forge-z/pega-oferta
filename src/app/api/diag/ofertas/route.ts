@@ -54,7 +54,7 @@ export async function GET(req: Request) {
     try {
       enviosDaOferta = db
         .prepare(
-          `SELECT destino, canal, status, detalhe, criado_em FROM envios
+          `SELECT destino, canal, status, detalhe, substr(mensagem, 1, 220) AS mensagem, criado_em FROM envios
            WHERE oferta_id = ? ORDER BY criado_em DESC LIMIT 20`
         )
         .all(ofertaId) as Array<Record<string, unknown>>;
