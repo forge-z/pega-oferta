@@ -111,7 +111,7 @@ export const NICHOS: Nicho[] = [
     id: "bebes",
     nome: "Bebês & Crianças",
     palavras: [
-      "bebe", "fralda", "pampers", "huggies", "infantil", "crianca", "brinquedo", "lego", "boneca", "barbie",
+      "bebe", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "crianca", "brinquedo", "lego", "boneca", "barbie",
       "hot wheels", "carrinho de bebe", "mamadeira", "chupeta", "lenco umedecido", "berco", "cadeirinha",
       "fisher-price", "mega bloks",
       // brinquedos que nao traziam o vocabulario de bebe e ficavam sem nicho
@@ -196,6 +196,12 @@ export const NICHOS: Nicho[] = [
       "brochura",
       "autografado",
       "colecao",
+      // plural: colecao -> colecoes perde o "a", entao o prefixo nao pega
+      "colecoes",
+      "colecionador",
+      "fabulas",
+      "contos",
+      "historinhas",
       "box!",
       "hq!",
       "manga!",
