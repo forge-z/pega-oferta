@@ -1,12 +1,26 @@
-# Extensao Chrome — pega-oferta (1 clique)
+# Extensao do Chrome — pega-oferta
 
-Capture qualquer oferta direto da pagina da Amazon, Mercado Livre, Shopee, AliExpress ou Magalu sem copiar link nem trocar tag manualmente.
+Abre a pagina do produto no seu navegador (onde a loja entrega preco de verdade),
+le nome, preco e foto, e manda para o painel ja com a sua tag de afiliado.
 
-## Como instalar em 30 segundos
-1. Abra `chrome://extensions` (ou `edge://extensions` / `brave://extensions`).
-2. Ligue o **Modo do desenvolvedor** no canto superior direito.
-3. Clique em **Carregar sem compactacao** e selecione esta pasta (`extensao-chrome`).
-4. No painel, va em **Conexoes → Gerar token de API** e copie o token (`po_live_...`).
-5. Abra qualquer produto em uma loja, clique no icone da extensao, cole o token no campo **Token de API** (fica salvo) e escolha **Salvar no catalogo** ou **Salvar e Disparar**.
+## Instalar
 
-Painel numa VPS com dominio? Troque o **Servidor** para `https://seu-dominio` e aceite o pedido de permissao do Chrome (a extensao so pede acesso a esse endereco).
+1. Abra `chrome://extensions` e ligue o **Modo do desenvolvedor**
+2. Clique em **Carregar sem compactacao** e escolha esta pasta (`extensao-chrome`)
+3. Abra o popup, cole o **token de API** (painel -> Conexoes -> Gerar token) e salve
+
+Servidor padrao: `https://ofertas.forgez.me`. Se o seu for outro, troque no campo.
+
+## Usar
+
+- **Pagina aberta:** abra o produto na loja e clique no icone da extensao — ela le a aba atual.
+- **Link colado:** cole o endereco em *Link do produto* e clique em **Abrir e extrair**.
+  Ela abre a pagina numa aba de fundo, le os dados e fecha a aba sozinha.
+- Depois escolha **Salvar no catalogo** (entra na esteira para voce aprovar) ou
+  **Salvar e Disparar** (manda na hora).
+
+## Por que extensao e nao servidor
+
+Mercado Livre e Amazon nao entregam preco para requisicao de servidor: exigem
+navegador com JavaScript. Na extensao a leitura acontece com a sua sessao e o
+seu IP, entao o valor que aparece na tela e o valor que vai para a oferta.

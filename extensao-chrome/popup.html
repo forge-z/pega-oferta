@@ -114,14 +114,17 @@
       color: #9b978e;
       min-height: 16px;
     }
-    .status.ok { color: #4ade80; }
+    .linha-link { display: flex; gap: 6px; }
+  .linha-link input { flex: 1; }
+  .linha-link button { width: auto; white-space: nowrap; padding: 0 10px; }
+  .status.ok { color: #4ade80; }
     .status.err { color: #f87171; }
   </style>
 </head>
 <body>
   <div class="topo">
     <div class="marca">pega-oferta<span class="ponto">.</span></div>
-    <span class="badge">EXTENSAO v1.0</span>
+    <span class="badge">EXTENSAO v1.2</span>
   </div>
 
   <div class="preview">
@@ -132,8 +135,15 @@
     </div>
   </div>
 
+  <label>Link do produto</label>
+  <div class="linha-link">
+    <input id="link" placeholder="https://www.mercadolivre.com.br/..." />
+    <button id="btnAbrir" class="btn-sec">Abrir e extrair</button>
+  </div>
+  <div id="origem" class="status"></div>
+
   <label>Servidor pega-oferta</label>
-  <input id="servidor" value="http://localhost:3000" />
+  <input id="servidor" value="https://ofertas.forgez.me" />
 
   <label>Token de API (painel &rarr; Conex&otilde;es &rarr; Gerar token)</label>
   <input id="token" type="password" placeholder="po_live_..." autocomplete="off" />

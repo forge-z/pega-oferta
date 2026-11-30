@@ -1,10 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Pega-Oferta — Captura em 1 Clique",
-  "version": "1.1.0",
-  "description": "Puxa titulo, preco, foto e link de qualquer loja (Amazon, ML, Shopee, AliExpress) e envia direto pro seu painel pega-oferta.",
-  "permissions": ["activeTab", "scripting", "storage"],
-  "host_permissions": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
+  "version": "1.2.0",
+  "description": "Abre o link do produto, le nome, preco e foto e manda pro painel pega-oferta (Amazon, Mercado Livre, Shopee, AliExpress).",
+  "permissions": ["activeTab", "scripting", "storage", "tabs"],
+  "host_permissions": [
+    "https://ofertas.forgez.me/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*"
+  ],
   "optional_host_permissions": ["https://*/*"],
   "action": {
     "default_popup": "popup.html",
