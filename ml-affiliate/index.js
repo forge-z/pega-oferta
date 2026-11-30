@@ -350,7 +350,11 @@ app.get("/convert", requireSecret, async (req, res) => {
   if (emCache && Date.now() - emCache.em < CACHE_MS) {
     return res.json({ shortlink: emCache.shortlink, via: "cache" });
   }
-  if (MATT_TOOL && alvo.includes(`matt_tool=${MATT_TOOL}`)) {
+  // Curto circuito so quando a URL JA e um link curto oficial. Testar pelo
+  // matt_tool dava falso positivo: o painel monta a URL do produto com a tag
+  // antes de pedir a conversao, entao isso devolvia o link longo como se
+  // fosse curto e o app caia no fallback sem converter nada.
+  if (/meli\.la|mercadolivre\.com\/sec/i.test(alvo)) {
     return res.json({ shortlink: alvo, via: "ja_era_minha" });
   }
 
