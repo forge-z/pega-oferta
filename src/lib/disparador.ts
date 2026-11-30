@@ -28,7 +28,7 @@ const MSG_SEM_SUA_TAG =
   "O link dessa oferta nao tem a SUA tag de afiliado (ou e um link curto gerado por outra pessoa). Ela foi bloqueada para nao postar sem a sua comissao. Confira suas tags em Afiliados.";
 
 /** Motivo para bloquear o envio, ou null se o link e de loja oficial e tem a sua tag. */
-function motivoBloqueioLink(oferta: Oferta, marca: Marca | undefined): string | null {
+export function motivoBloqueioLink(oferta: Oferta, marca: Marca | undefined): string | null {
   if (linkDeAgregador(oferta.url_afiliado)) return MSG_LINK_AGREGADOR;
   const comTag = linkComTagDoUsuario(oferta.url_afiliado, marca, {
     shopeeApiAtiva: Boolean(credenciaisShopee()),

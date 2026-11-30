@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDbV4 } from "@/lib/db-v4";
+import { motivoBloqueioLink } from "@/lib/disparador";
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +11,10 @@ export async function GET(req: Request) {
   if (req.headers.get("x-diag-secret") !== segredo) return NextResponse.json({ erro: "nao autorizado" }, { status: 401 });
 
   const db = getDbV4();
+  const marca = db.prepare("SELECT * FROM marcas ORDER BY criado_em ASC LIMIT 1").get();
   const ofertas = db
     .prepare(
-      `SELECT id, titulo, loja, status, nichos, exemplo, fonte_id, url_afiliado, criado_em
+      `SELECT id, titulo, loja, status, nichos, exemplo, fonte_id, url_afiliado, url_original, preco, desconto_pct, cupom, criado_em
        FROM ofertas ORDER BY criado_em DESC LIMIT 15`
     )
     .all() as Array<Record<string, unknown>>;
@@ -40,6 +42,7 @@ export async function GET(req: Request) {
       titulo: String(o.titulo || "").slice(0, 55),
       url_afiliado: String(o.url_afiliado || "").slice(0, 70),
       meli_la: /meli\.la/i.test(String(o.url_afiliado || "")),
+      bloqueio: motivoBloqueioLink(o as never, marca as never) || "",
     })),
     esteira,
     busca: busca ? filtradas : undefined,
