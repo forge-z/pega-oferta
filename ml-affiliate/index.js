@@ -183,6 +183,8 @@ async function resolverAteProduto(rawUrl, maxHops = 4) {
 
 const app = express();
 app.use(express.json({ limit: "2mb" }));
+// aceita tambem corpo texto puro (JSON colado ou header string do Cookie-Editor)
+app.use(express.text({ type: ["text/*", "application/x-www-form-urlencoded"], limit: "2mb" }));
 
 function requireSecret(req, res, next) {
   if (!SECRET) return res.status(500).json({ error: "WEBHOOK_SECRET nao configurado" });
@@ -192,9 +194,37 @@ function requireSecret(req, res, next) {
 
 app.get("/health", (_req, res) => res.json({ ok: true, via: VIA, tags: TAGS.length, cache: cache.size }));
 
+function extrairListaDeCookies(corpo) {
+  if (Array.isArray(corpo)) return corpo;
+  if (corpo && Array.isArray(corpo.cookies)) return corpo.cookies;
+  if (typeof corpo === "string") {
+    const texto = corpo.trim();
+    try {
+      const j = JSON.parse(texto);
+      if (Array.isArray(j)) return j;
+      if (j && Array.isArray(j.cookies)) return j.cookies;
+    } catch {}
+    // formato "Header String": a=1; b=2
+    const pares = texto.split(";").map((p) => p.trim()).filter((p) => p.includes("="));
+    if (pares.length) {
+      return pares.map((p) => {
+        const i = p.indexOf("=");
+        return { name: p.slice(0, i).trim(), value: p.slice(i + 1).trim(), domain: ".mercadolivre.com.br", path: "/" };
+      });
+    }
+  }
+  return null;
+}
+
 app.post("/login/cookies", requireSecret, async (req, res) => {
-  const bruto = req.body;
-  if (!Array.isArray(bruto) || !bruto.length) return res.status(400).json({ error: "envie um array de cookies" });
+  const bruto = extrairListaDeCookies(req.body);
+  if (!bruto || !bruto.length) {
+    return res.status(400).json({
+      error: "nao entendi o corpo",
+      recebido: typeof req.body === "string" ? req.body.slice(0, 80) : typeof req.body,
+      dica: "mande o array JSON do Cookie-Editor (Export -> JSON) ou {cookies:[...]}",
+    });
+  }
   const cookies = bruto
     .map((c) => {
       const out = {
@@ -240,7 +270,36 @@ app.post("/login/cookies", requireSecret, async (req, res) => {
   ctx = null;
   page = null;
   expiradaAte = 0;
+  try {
+    fs.writeFileSync(
+      path.join(USER_DATA, ".ultima-injecao"),
+      JSON.stringify({ em: new Date().toISOString(), total: cookies.length, dominios: [...new Set(cookies.map((c) => c.domain))], plataforma: plataforma() })
+    );
+  } catch {}
   res.json({ status: "ok", total_recebidos: cookies.length, platform: plataforma(), collaboratorSwitch: switchFeito });
+});
+
+app.get("/debug/session", requireSecret, async (_req, res) => {
+  let injecao = null;
+  try {
+    injecao = JSON.parse(fs.readFileSync(path.join(USER_DATA, ".ultima-injecao"), "utf8"));
+  } catch {}
+  let cookies = [];
+  try {
+    const context = await abrirContexto();
+    cookies = await context.cookies();
+  } catch (e) {
+    return res.json({ injecao, erro_contexto: String(e.message).slice(0, 120) });
+  }
+  const dominios = [...new Set(cookies.map((c) => c.domain))];
+  return res.json({
+    injecao,
+    cookies_no_perfil: cookies.length,
+    dominios,
+    tem_orguseridp: cookies.some((c) => c.name === "orguseridp"),
+    tem_sessao_ml: cookies.some((c) => /ssid|cid|csrf/i.test(c.name)),
+    amostra_nomes: cookies.slice(0, 12).map((c) => c.name),
+  });
 });
 
 app.get("/session-check", requireSecret, async (_req, res) => {
