@@ -342,14 +342,17 @@ export function classificarOfertasPendentes(): number {
   const db = getDbGrupos();
   const pendentes = db
     .prepare(
-      `SELECT o.id, o.titulo, COALESCE(f.nicho, '') AS nicho_fonte
+      `SELECT o.id, o.titulo, COALESCE(o.texto_original, '') AS texto_original,
+              COALESCE(f.nicho, '') AS nicho_fonte
        FROM ofertas o LEFT JOIN fontes f ON f.id = o.fonte_id
        WHERE o.nichos IS NULL OR TRIM(COALESCE(o.nichos, '')) = '' LIMIT 2000`
     )
-    .all() as Array<{ id: string; titulo: string; nicho_fonte: string }>;
+    .all() as Array<{ id: string; titulo: string; texto_original: string; nicho_fonte: string }>;
   const upd = db.prepare("UPDATE ofertas SET nichos = ? WHERE id = ?");
   for (const p of pendentes) {
-    const nichos = new Set(classificarNichos(p.titulo));
+    // Titulo sozinho engana em livros: "Ferreiro do Bosque Maior" nao diz o que e.
+    // A mensagem original costuma trazer o sinal ("livro", "editora", "capa dura").
+    const nichos = new Set(classificarNichos(`${p.titulo} ${p.texto_original}`.slice(0, 600)));
     if (p.nicho_fonte) nichos.add(p.nicho_fonte);
     upd.run(Array.from(nichos).join(","), p.id);
   }
