@@ -22,6 +22,29 @@ export async function POST(req: Request) {
   const db = getDbV4();
   const grupos = listarGrupos();
   const marcaPadrao = db.prepare("SELECT * FROM marcas ORDER BY criado_em ASC LIMIT 1").get() as Record<string, unknown>;
+  // Sweep de tag: oferta de Shopee/Amazon gravada com utm/tag de OUTRO afiliado
+  // (link que veio colado de canal de ofertas) e reescrita com a tag da marca.
+  let tagsCorrigidas = 0;
+  const marcaSweep = marcaPadrao as Record<string, unknown> | undefined;
+  if (marcaSweep) {
+    const candidatas = db
+      .prepare(
+        "SELECT id, url_original, url_afiliado FROM ofertas WHERE loja IN ('shopee','amazon') AND url_original IS NOT NULL AND url_original <> ''"
+      )
+      .all() as Array<{ id: string; url_original: string; url_afiliado: string }>;
+    for (const c of candidatas) {
+      try {
+        const novo = converterLinkAfiliado(c.url_original, marcaSweep as never).urlAfiliado;
+        if (novo && novo !== c.url_afiliado) {
+          db.prepare("UPDATE ofertas SET url_afiliado = ? WHERE id = ?").run(novo, c.id);
+          tagsCorrigidas++;
+        }
+      } catch {
+        /* deixa como esta */
+      }
+    }
+  }
+
   // Ofertas gravadas com encurtador de terceiro (is.gd/TinyURL): religa a partir
   // da URL original para nao sobrepor o nosso curto em cima de um alheio.
   let terceirosLimpos = 0;
@@ -107,5 +130,5 @@ export async function POST(req: Request) {
     }
   }
 
-  return NextResponse.json({ terceiros_limpos: terceirosLimpos, tentadas, reclassificadas, reconvertidas, religadas, religadasIds: religadasIds.slice(0, 30) });
+  return NextResponse.json({ tags_corrigidas: tagsCorrigidas, terceiros_limpos: terceirosLimpos, tentadas, reclassificadas, reconvertidas, religadas, religadasIds: religadasIds.slice(0, 30) });
 }
