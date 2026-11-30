@@ -10,6 +10,7 @@ import {
 import type { Marca } from "./db";
 import { extrairMetadadosUrl } from "./scraper-og";
 import { finalizarLinkAfiliado } from "./shopee-api";
+import { metadadosMercadoLivre } from "./ml-meta";
 
 export interface OfertaParseada {
   titulo: string;
@@ -336,7 +337,7 @@ export async function parsearTextoOferta(
   }
   const cupom = extrairCupom(textoBruto);
   const tituloExtraido = extrairTitulo(textoBruto);
-  const titulo = (() => {
+  let titulo = (() => {
     if (!tituloGenerico(tituloExtraido)) return tituloExtraido;
     if (meta.tituloPagina && !tituloGenerico(meta.tituloPagina)) return meta.tituloPagina.slice(0, 140);
     const doSlug = tituloDoSlug(urlExpandida || urlEncontrada || "");
@@ -347,6 +348,20 @@ export async function parsearTextoOferta(
   const conv = urlExpandida
     ? await finalizarLinkAfiliado(converterLinkAfiliado(urlExpandida, marca), urlExpandida, marca)
     : { urlAfiliado: "", loja: "outra" as LojaDetectada, convertido: false, linkProprio: false };
+
+  // Mercado Livre: quando chegou so o link, a pagina do produto da captcha mas o
+  // meli.la abre a vitrine do afiliado, e de la o servico le titulo, preco e imagem.
+  let imagemUrl = meta.imagemUrl;
+  if (
+    conv.loja === "mercadolivre" &&
+    /meli\.la/i.test(conv.urlAfiliado) &&
+    (tituloGenerico(titulo) || !(preco > 0))
+  ) {
+    const dados = await metadadosMercadoLivre(conv.urlAfiliado);
+    if (dados.titulo && tituloGenerico(titulo)) titulo = dados.titulo.slice(0, 140);
+    if (!(preco > 0) && dados.preco > 0) preco = dados.preco;
+    if (!imagemUrl && dados.imagem) imagemUrl = dados.imagem;
+  }
 
   const hashDedup = extrairHashDedup(urlExpandida || titulo, titulo);
 
@@ -359,7 +374,7 @@ export async function parsearTextoOferta(
       desconto_pct: descontoPct,
       cupom,
       url_afiliado: conv.urlAfiliado || urlEncontrada,
-    imagem_url: meta.imagemUrl,
+    imagem_url: imagemUrl,
     },
     marca.template_mensagem
   );

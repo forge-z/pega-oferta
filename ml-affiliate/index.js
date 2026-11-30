@@ -326,6 +326,18 @@ app.get("/session-check-status", async (_req, res) => {
   }
 });
 
+const CACHE_META = new Map();
+const TTL_META = 10 * 60 * 1000;
+
+/** "Lego Minecraft ... - R$ 135" -> { titulo: "Lego Minecraft ...", preco: "135" } */
+function separarTituloPreco(bruto) {
+  const texto = String(bruto || "").trim();
+  const m = texto.match(/^(.*?)\s*[-–]\s*R\$\s*([\d.]+)(?:,(\d{2}))?\s*$/);
+  if (!m) return { titulo: texto, preco: "" };
+  const inteiro = m[2].replace(/\./g, "");
+  return { titulo: m[1].trim(), preco: m[3] ? `${inteiro},${m[3]}` : inteiro };
+}
+
 app.get("/meta", requireSecret, async (req, res) => {
   const alvo = String(req.query.url || "").trim();
   if (!/^https?:\/\//i.test(alvo)) return res.status(400).json({ error: "url invalida" });
@@ -333,6 +345,8 @@ app.get("/meta", requireSecret, async (req, res) => {
     const context = await abrirContexto();
     const pg = await context.newPage();
     try {
+      const emCache = CACHE_META.get(alvo);
+      if (emCache && Date.now() - emCache.em < TTL_META) return res.json(emCache.dados);
       await pg.goto(alvo, { waitUntil: "domcontentloaded", timeout: 35000 });
       await pg.waitForTimeout(1500);
       const dados = await pg.evaluate(() => {
@@ -358,7 +372,11 @@ app.get("/meta", requireSecret, async (req, res) => {
         }
         return { titulo, preco, imagem, url: location.href };
       });
-      return res.json(dados);
+      // A vitrine do afiliado entrega titulo e preco juntos no og:title.
+      const separado = separarTituloPreco(dados.titulo);
+      const final = { ...dados, titulo: separado.titulo, preco: dados.preco || separado.preco };
+      CACHE_META.set(alvo, { em: Date.now(), dados: final });
+      return res.json(final);
     } finally {
       await pg.close().catch(() => {});
     }
