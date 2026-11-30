@@ -9,6 +9,9 @@ import {
 import { formatarMensagemOferta } from "./parser";
 import { detectarLoja, linkComTagDoUsuario, linkDeLojaOficial } from "./afiliado";
 import { linkCurto } from "./link-curto";
+
+/** Acima disso a URL quebra a mensagem no grupo; abaixo, vai direto na loja. */
+const LIMITE_PARA_ENCURTAR = 60;
 import { credenciaisShopee } from "./shopee-api";
 import { cabecalhosWhatsapp } from "./segredo-interno";
 
@@ -201,6 +204,10 @@ async function enviarParaConexao(
  */
 function ofertaParaMensagem(oferta: Oferta): Oferta {
   if (detectarLoja(oferta.url_afiliado) === "mercadolivre") return oferta;
+  // So encurta quando a URL e longa de verdade. A do Amazon ja sai curta
+  // (amazon.com.br/dp/ASIN?tag=...) e, passando por um salto nosso, o app da
+  // Amazon nao e acionado e o WhatsApp perde o preview do produto.
+  if (oferta.url_afiliado.length <= LIMITE_PARA_ENCURTAR) return oferta;
   return { ...oferta, url_afiliado: linkCurto(oferta.id, oferta.url_afiliado) };
 }
 
