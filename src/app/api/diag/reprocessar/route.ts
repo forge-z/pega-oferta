@@ -3,6 +3,7 @@ import type { Marca } from "@/lib/db";
 import { converterLinkAfiliado, linkComTagDoUsuario } from "@/lib/afiliado";
 import { credenciaisShopee, finalizarLinkAfiliado } from "@/lib/shopee-api";
 import { getDbGrupos, listarGrupos, motivoDescarte, nichosDaOferta } from "@/lib/grupos";
+import { metadadosMercadoLivre } from "@/lib/ml-meta";
 import { conferirSegredoDiag } from "@/lib/segredo-interno";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export const maxDuration = 300;
 
 interface Mudanca {
   oferta_id: string;
-  etapa: "tag" | "terceiro" | "nicho" | "link" | "esteira";
+  etapa: "tag" | "terceiro" | "nicho" | "link" | "esteira" | "dados";
   campo: string;
   de: string;
   para: string;
@@ -58,6 +59,39 @@ export async function POST(req: Request) {
       return null;
     }
     return { url: fim.urlAfiliado, proprio };
+  }
+
+  // 0. Ofertas do Mercado Livre que entraram so com o link (rataria, extensao,
+  //    API): sem titulo ou sem preco. A vitrine do afiliado, aberta pelo meli.la,
+  //    entrega os dois, e a pagina do produto nao (captcha).
+  let preenchidas = 0;
+  const semDados = db
+    .prepare(
+      `SELECT id, titulo, preco, url_afiliado FROM ofertas
+       WHERE loja = 'mercadolivre' AND status <> 'enviada'
+         AND (titulo IS NULL OR titulo = '' OR titulo = 'Oferta sem titulo' OR preco IS NULL OR preco <= 0)`
+    )
+    .all() as Array<{ id: string; titulo: string | null; preco: number | null; url_afiliado: string }>;
+  for (const o of semDados) {
+    if (!/meli\.la/i.test(o.url_afiliado || "")) continue;
+    const dados = await metadadosMercadoLivre(o.url_afiliado);
+    if (!dados.titulo && !(dados.preco > 0)) continue;
+    const tituloAtual = String(o.titulo || "").trim();
+    const tituloSemProduto = !tituloAtual || /^oferta sem titulo$/i.test(tituloAtual);
+    const titulo = tituloSemProduto && dados.titulo ? dados.titulo.slice(0, 140) : tituloAtual;
+    const preco = Number(o.preco) > 0 ? Number(o.preco) : dados.preco;
+    if (titulo === tituloAtual && preco === Number(o.preco)) continue;
+    registrar({
+      oferta_id: o.id,
+      etapa: "dados",
+      campo: "titulo/preco",
+      de: `${tituloAtual || "(vazio)"} / ${Number(o.preco) || 0}`,
+      para: `${titulo || "(vazio)"} / ${preco}`,
+    });
+    if (aplicar) {
+      db.prepare("UPDATE ofertas SET titulo = ?, preco = ? WHERE id = ? AND status <> 'enviada'").run(titulo, preco, o.id);
+    }
+    preenchidas++;
   }
 
   // 1. Sweep de tag: oferta de Shopee/Amazon gravada com utm/tag de OUTRO afiliado
@@ -223,6 +257,7 @@ export async function POST(req: Request) {
     religadas,
     sem_marca: semMarca,
     religadasIds: religadasIds.slice(0, 30),
+    preenchidas,
     mudancas,
     mudancas_truncadas: mudancas.length >= LIMITE_MUDANCAS,
   });
