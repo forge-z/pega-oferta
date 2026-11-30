@@ -1,11 +1,18 @@
 services:
   pega-oferta:
     build: .
-    ports:
-      # So esta maquina acessa. Para publicar, use um proxy com HTTPS (Caddy/Nginx) na frente.
-      - "127.0.0.1:3000:3000"
+    expose:
+      - "3000"
     volumes:
-      - ./dados:/app/dados
+      - dados:/app/dados
+      - sessao:/sessao
     environment:
-      - NEXT_PUBLIC_APP_URL=http://localhost:3000
+      - PORT=3000
+      - WHATSAPP_URL=http://127.0.0.1:4320
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      - PEGA_HOSTS_PERMITIDOS=${PEGA_HOSTS_PERMITIDOS:-}
     restart: unless-stopped
+
+volumes:
+  dados:
+  sessao:
