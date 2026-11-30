@@ -7,7 +7,8 @@ import {
   type Oferta,
 } from "./db";
 import { formatarMensagemOferta } from "./parser";
-import { linkComTagDoUsuario, linkDeLojaOficial } from "./afiliado";
+import { detectarLoja, linkComTagDoUsuario, linkDeLojaOficial } from "./afiliado";
+import { linkCurto } from "./link-curto";
 import { credenciaisShopee } from "./shopee-api";
 import { cabecalhosWhatsapp } from "./segredo-interno";
 
@@ -193,6 +194,16 @@ async function enviarParaConexao(
   }
 }
 
+/**
+ * Oferta com o link que vai na mensagem. No Mercado Livre fica o meli.la (link
+ * oficial da loja; encurtar por fora feriria a clausula 1.8). Nas demais lojas a
+ * URL com a tag e trocada pelo nosso dominio curto, que conta o clique.
+ */
+function ofertaParaMensagem(oferta: Oferta): Oferta {
+  if (detectarLoja(oferta.url_afiliado) === "mercadolivre") return oferta;
+  return { ...oferta, url_afiliado: linkCurto(oferta.id, oferta.url_afiliado) };
+}
+
 export async function dispararOferta(
   ofertaId: string,
   ignorarTravas = false
@@ -225,7 +236,7 @@ export async function dispararOferta(
   }
 
   const cfg = getConfigOperacao();
-  const mensagem = formatarMensagemOferta(oferta, marca.template_mensagem);
+  const mensagem = formatarMensagemOferta(ofertaParaMensagem(oferta), marca.template_mensagem);
   const bloqueioLink = motivoBloqueioLink(oferta, marca);
   if (bloqueioLink) {
     return { ok: false, status: "erro", detalhe: bloqueioLink, mensagem, enviosCriados: 0 };
@@ -370,7 +381,7 @@ export async function dispararOfertaEmGrupos(
   const marca = db.prepare("SELECT * FROM marcas WHERE id = ?").get(oferta.marca_id) as Marca | undefined;
   const templatePadrao =
     marca?.template_mensagem || "🔥 *{{titulo}}*\n\n💰 {{bloco_preco}}\n{{bloco_cupom}}\n\n🛒 {{link}}";
-  const mensagem = opcoes.mensagemCustom?.trim() || formatarMensagemOferta(oferta, templatePadrao);
+  const mensagem = opcoes.mensagemCustom?.trim() || formatarMensagemOferta(ofertaParaMensagem(oferta), templatePadrao);
   const destinos = Array.from(new Set(destinosBrutos.map((d) => d.trim()).filter(Boolean)));
   const base = {
     mensagem,

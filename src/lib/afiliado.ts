@@ -499,6 +499,9 @@ function ehEncurtador(url: string): boolean {
     const u = new URL(url.trim());
     const h = u.hostname.replace(/^www\./i, "");
     if (/^(meli\.la|shope\.ee|shp\.ee|s\.shopee\.com\.br|is\.gd|tinyurl\.com|bit\.ly|t\.co|encurtador\.com\.br)$/i.test(h)) return true;
+    if (/^(meli\.la|shope\.ee|shp\.ee|s\.shopee\.com\.br|is\.gd|tinyurl\.com|bit\.ly|t\.co)$/i.test(h)) return true;
+    // nosso proprio redirector: <dominio>/r/<codigo>
+    if (/^\/r\/[a-z0-9]{4,12}\/?$/i.test(u.pathname)) return true;
     return /mercadoli[vb]re\.com(\.[a-z]{2})?\/sec\//i.test(u.pathname);
   } catch {
     return false;

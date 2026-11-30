@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import { getDb } from "./db";
 import type { LojaDetectada } from "./afiliado";
-import { encurtarUrl } from "./encurtador";
 
 /**
  * Shopee Affiliate Open API (Brasil).
@@ -126,10 +125,9 @@ export async function finalizarLinkAfiliado<
   }
 
   if (conv.loja !== "shopee") return conv;
-  // Sem acesso a Open API da Shopee nao ha link oficial: usa o encurtador de reserva.
-  if (!credenciaisShopee()) {
-    return { ...conv, urlAfiliado: await encurtarUrl(conv.urlAfiliado) };
-  }
+  // Sem Open API nao ha link oficial da Shopee: vai a URL limpa com a tag da
+  // marca. Quem encurta e o nosso proprio dominio, no disparo (link-curto.ts).
+  if (!credenciaisShopee()) return conv;
   let limpa = urlProduto;
   try {
     const u = new URL(urlProduto);
@@ -142,5 +140,5 @@ export async function finalizarLinkAfiliado<
   }
   const r = await gerarLinkCurtoShopee(limpa);
   if (r.ok) return { ...conv, urlAfiliado: r.link, convertido: true };
-  return { ...conv, urlAfiliado: await encurtarUrl(conv.urlAfiliado) };
+  return conv;
 }
