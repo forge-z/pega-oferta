@@ -35,7 +35,16 @@ export async function GET(req: Request) {
     ? (db.prepare(`SELECT id, titulo, status, nichos, url_afiliado, criado_em FROM ofertas WHERE titulo LIKE ? OR url_original LIKE ? ORDER BY criado_em DESC LIMIT 10`).all(`%${busca}%`, `%${busca}%`) as Array<Record<string, unknown>>)
     : [];
 
+  let curtos: Array<Record<string, unknown>> = [];
+  try {
+    curtos = db
+      .prepare("SELECT codigo, oferta_id, destino, cliques, criado_em FROM links_curtos ORDER BY criado_em DESC LIMIT 10")
+      .all() as Array<Record<string, unknown>>;
+  } catch {}
+
   return NextResponse.json({
+    base_link_curto: (process.env.PEGA_LINK_CURTO_BASE || "(nao configurado)"),
+    links_curtos: curtos.map((c) => ({ ...c, destino: String(c.destino || "").slice(0, 80) })),
     total_ofertas: (db.prepare("SELECT COUNT(*) c FROM ofertas").get() as { c: number }).c,
     ultimas: ofertas.map((o) => ({
       ...o,
