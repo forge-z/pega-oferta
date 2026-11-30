@@ -51,7 +51,9 @@ export async function religarLinksSemLoja(): Promise<{ religadas: number; tentad
 
     const marcaPorId = db.prepare("SELECT * FROM marcas WHERE id = ?");
     const primeiraMarca = db.prepare("SELECT * FROM marcas ORDER BY criado_em ASC LIMIT 1");
-    const atualizar = db.prepare("UPDATE ofertas SET url_original = ?, url_afiliado = ?, loja = ? WHERE id = ?");
+    const atualizar = db.prepare(
+      "UPDATE ofertas SET url_original = ?, url_afiliado = ?, loja = ?, link_proprio = ? WHERE id = ?"
+    );
     const soltar = db.prepare("DELETE FROM grupo_esteira WHERE oferta_id = ? AND motivo IN (?, ?) AND manual = 0");
 
     let religadas = 0;
@@ -79,11 +81,20 @@ export async function religarLinksSemLoja(): Promise<{ religadas: number; tentad
       }
       if (!loja) continue;
 
-      const conv = await finalizarLinkAfiliado(converterLinkAfiliado(loja, marca), loja);
+      const conv = await finalizarLinkAfiliado(converterLinkAfiliado(loja, marca), loja, marca);
       if (!linkDeLojaOficial(conv.urlAfiliado)) continue;
+      const linkProprio = conv.linkProprio ? 1 : 0;
       // So devolve pra fila se agora o link sai com a tag dele (senao travaria de novo no envio)
-      if (!linkComTagDoUsuario(conv.urlAfiliado, marca, { shopeeApiAtiva: Boolean(credenciaisShopee()), urlOriginal: loja })) continue;
-      atualizar.run(loja, conv.urlAfiliado, conv.loja, c.id);
+      if (
+        !linkComTagDoUsuario(conv.urlAfiliado, marca, {
+          shopeeApiAtiva: Boolean(credenciaisShopee()),
+          urlOriginal: loja,
+          linkProprio,
+        })
+      ) {
+        continue;
+      }
+      atualizar.run(loja, conv.urlAfiliado, conv.loja, linkProprio, c.id);
       soltar.run(c.id, MOTIVO_SEM_LINK, MOTIVO_SEM_TAG);
       religadas++;
     }

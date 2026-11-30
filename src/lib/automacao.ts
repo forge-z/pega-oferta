@@ -68,7 +68,8 @@ export async function checarMonitor(monitorId: string): Promise<ResultadoMonitor
             aliexpress_id: marca.aliexpress_id,
             awin_id: marca.awin_id,
           }),
-          monitor.url
+          monitor.url,
+          marca
         );
         const precoAntigo =
           meta.precoAntigo > precoDetectado
@@ -82,8 +83,8 @@ export async function checarMonitor(monitorId: string): Promise<ResultadoMonitor
         ofertaCriadaId = gerarId("ofr");
         db.prepare(`
           INSERT INTO ofertas
-            (id, marca_id, titulo, loja, url_original, url_afiliado, hash_dedup, preco_antigo, preco, desconto_pct, cupom, imagem_url, texto_original, status, cliques, exemplo, criado_em)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 'aprovada', 0, 0, ?)
+            (id, marca_id, titulo, loja, url_original, url_afiliado, link_proprio, hash_dedup, preco_antigo, preco, desconto_pct, cupom, imagem_url, texto_original, status, cliques, exemplo, criado_em)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 'aprovada', 0, 0, ?)
         `).run(
           ofertaCriadaId,
           marca.id,
@@ -91,6 +92,7 @@ export async function checarMonitor(monitorId: string): Promise<ResultadoMonitor
           loja,
           monitor.url,
           conv.urlAfiliado,
+          conv.linkProprio ? 1 : 0,
           hash,
           precoAntigo,
           precoDetectado,

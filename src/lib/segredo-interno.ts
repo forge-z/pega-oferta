@@ -72,6 +72,22 @@ export function ehChamadaInterna(headers: Headers): boolean {
   return Boolean(recebido) && iguaisSemVazarTempo(recebido, segredoInterno());
 }
 
+/**
+ * Rotas /api/diag/*: segredo proprio (DIAG_SECRET), separado do ML_AFFILIATE_SECRET,
+ * conferido em tempo constante. Vale alem do login exigido pelo middleware.
+ */
+export function conferirSegredoDiag(
+  headers: Headers
+): { ok: true } | { ok: false; status: number; erro: string } {
+  const esperado = (process.env.DIAG_SECRET || "").trim();
+  if (!esperado) return { ok: false, status: 503, erro: "DIAG_SECRET nao configurado" };
+  const recebido = headers.get("x-diag-secret") || "";
+  if (!recebido || !iguaisSemVazarTempo(recebido, esperado)) {
+    return { ok: false, status: 401, erro: "nao autorizado" };
+  }
+  return { ok: true };
+}
+
 /** Prefixo dos segredos mascarados que a API devolve. Valor com esse prefixo = "nao mudou". */
 export const PREFIXO_MASCARA = "••••";
 

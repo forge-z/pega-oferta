@@ -20,6 +20,8 @@ export interface OfertaParseada {
   cupom: string;
   url_original: string;
   url_afiliado: string;
+  /** 1 = curto do ML saiu do /convert com a etiqueta da marca (ofertas.link_proprio). */
+  link_proprio: number;
   imagem_url: string;
   convertido: boolean;
   hash_dedup: string;
@@ -343,8 +345,8 @@ export async function parsearTextoOferta(
   })();
 
   const conv = urlExpandida
-    ? await finalizarLinkAfiliado(converterLinkAfiliado(urlExpandida, marca), urlExpandida)
-    : { urlAfiliado: "", loja: "outra" as LojaDetectada, convertido: false };
+    ? await finalizarLinkAfiliado(converterLinkAfiliado(urlExpandida, marca), urlExpandida, marca)
+    : { urlAfiliado: "", loja: "outra" as LojaDetectada, convertido: false, linkProprio: false };
 
   const hashDedup = extrairHashDedup(urlExpandida || titulo, titulo);
 
@@ -371,6 +373,7 @@ export async function parsearTextoOferta(
     cupom,
     url_original: urlExpandida || urlEncontrada,
     url_afiliado: conv.urlAfiliado || urlEncontrada,
+    link_proprio: conv.urlAfiliado && conv.linkProprio ? 1 : 0,
     imagem_url: meta.imagemUrl,
     convertido: conv.convertido,
     hash_dedup: hashDedup,

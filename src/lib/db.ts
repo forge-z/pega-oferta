@@ -53,6 +53,8 @@ export interface Oferta {
   cliques: number;
   exemplo: number;
   origem_label?: string;
+  /** 1 = curto do ML veio do /convert com a etiqueta da marca; 0 = sem prova; null = oferta antiga. */
+  link_proprio?: number | null;
   texto_original: string;
   criado_em: string;
   enviada_em: string | null;
@@ -218,6 +220,16 @@ export function getDb(): DatabaseSync {
       valor TEXT NOT NULL
     );
   `);
+
+  // Migracao aditiva: prova de que o link curto saiu do /convert com a etiqueta da marca.
+  // So roda quando a coluna e criada; as ofertas que ja existiam ficam NULL ("sem a
+  // informacao") para nao serem barradas. Ofertas novas nascem 0 e viram 1 com a prova.
+  try {
+    db.exec("ALTER TABLE ofertas ADD COLUMN link_proprio INTEGER DEFAULT 0");
+    db.exec("UPDATE ofertas SET link_proprio = NULL");
+  } catch {
+    /* coluna ja existe */
+  }
 
   seedInitialData(db);
   limparDemosEDuplicadas(db);

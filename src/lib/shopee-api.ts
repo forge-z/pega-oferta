@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
-import { getDb } from "./db";
-import type { LojaDetectada } from "./afiliado";
+import { getDb, type Marca } from "./db";
+import { lerTagMercadoLivre, type LojaDetectada } from "./afiliado";
 
 /**
  * Shopee Affiliate Open API (Brasil).
@@ -93,41 +93,54 @@ export async function gerarLinkCurtoShopee(
 /**
  * Passo final da troca de link: na Shopee, se tiver API configurada, troca pelo link
  * curto oficial. Se a API falhar, mantem o link com utm_source=an_<id>.
+ *
+ * linkProprio = true so quando o curto do Mercado Livre saiu do /convert pedido com a
+ * etiqueta (matt_word) da marca. E a prova gravada em ofertas.link_proprio.
  */
 export async function finalizarLinkAfiliado<
   T extends { urlAfiliado: string; loja: LojaDetectada; convertido: boolean },
->(conv: T, urlProduto: string): Promise<T> {
+>(
+  conv: T,
+  urlProduto: string,
+  marca?: Pick<Marca, "mercadolivre_tag"> | null
+): Promise<T & { linkProprio: boolean }> {
+  const semProva = { ...conv, linkProprio: false };
   // Mercado Livre: o link oficial curto (meli.la) sai de um Chromium logado no
   // painel de afiliados, servido pelo container ml-affiliate. Sem ele, fica o
   // link limpo com matt_word + matt_tool.
   if (conv.loja === "mercadolivre") {
     const base = (process.env.ML_AFFILIATE_URL || "").trim().replace(/\/+$/, "");
-    if (!base) return conv;
+    if (!base) return semProva;
+    // Etiqueta explicita da marca ("word:tool" -> word); sem ela o servico usaria a padrao dele.
+    const etiqueta = lerTagMercadoLivre(marca?.mercadolivre_tag).word;
+    const query = `url=${encodeURIComponent(conv.urlAfiliado)}${etiqueta ? `&tag=${encodeURIComponent(etiqueta)}` : ""}`;
     try {
       const controle = new AbortController();
       const timer = setTimeout(() => controle.abort(), 25000);
-      const res = await fetch(`${base}/convert?url=${encodeURIComponent(conv.urlAfiliado)}`, {
+      const res = await fetch(`${base}/convert?${query}`, {
         headers: { "x-webhook-secret": process.env.ML_AFFILIATE_SECRET || "" },
         signal: controle.signal,
       });
       clearTimeout(timer);
       if (res.ok) {
-        const dados = (await res.json()) as { shortlink?: string };
+        const dados = (await res.json()) as { shortlink?: string; via?: string };
         const curto = (dados.shortlink || "").trim();
         if (/meli\.la|mercadolivre\.com\/sec/i.test(curto)) {
-          return { ...conv, urlAfiliado: curto, convertido: true };
+          // "ja_era_minha" so ecoa um curto que ja veio pronto: nao prova nada.
+          const proprio = Boolean(etiqueta) && dados.via !== "ja_era_minha";
+          return { ...conv, urlAfiliado: curto, convertido: true, linkProprio: proprio };
         }
       }
     } catch {
       /* sem servico no ar: segue com o link limpo */
     }
-    return conv;
+    return semProva;
   }
 
-  if (conv.loja !== "shopee") return conv;
+  if (conv.loja !== "shopee") return semProva;
   // Sem Open API nao ha link oficial da Shopee: vai a URL limpa com a tag da
   // marca. Quem encurta e o nosso proprio dominio, no disparo (link-curto.ts).
-  if (!credenciaisShopee()) return conv;
+  if (!credenciaisShopee()) return semProva;
   let limpa = urlProduto;
   try {
     const u = new URL(urlProduto);
@@ -139,6 +152,6 @@ export async function finalizarLinkAfiliado<
     /* usa como veio */
   }
   const r = await gerarLinkCurtoShopee(limpa);
-  if (r.ok) return { ...conv, urlAfiliado: r.link, convertido: true };
-  return conv;
+  if (r.ok) return { ...conv, urlAfiliado: r.link, convertido: true, linkProprio: false };
+  return semProva;
 }
