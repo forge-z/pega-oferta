@@ -184,7 +184,7 @@ async function resolverAteProduto(rawUrl, maxHops = 4) {
 const app = express();
 app.use(express.json({ limit: "2mb" }));
 // aceita tambem corpo texto puro (JSON colado ou header string do Cookie-Editor)
-app.use(express.text({ type: ["text/*", "application/x-www-form-urlencoded"], limit: "2mb" }));
+app.use(express.text({ type: ["text/*"], limit: "2mb" }));
 
 function requireSecret(req, res, next) {
   if (!SECRET) return res.status(500).json({ error: "WEBHOOK_SECRET nao configurado" });
@@ -216,25 +216,14 @@ function extrairListaDeCookies(corpo) {
   return null;
 }
 
-app.post("/login/cookies", requireSecret, async (req, res) => {
-  const bruto = extrairListaDeCookies(req.body);
-  if (!bruto || !bruto.length) {
-    return res.status(400).json({
-      error: "nao entendi o corpo",
-      recebido: typeof req.body === "string" ? req.body.slice(0, 80) : typeof req.body,
-      dica: "mande o array JSON do Cookie-Editor (Export -> JSON) ou {cookies:[...]}",
-    });
+async function injetarCookies(bruto, plataformaPedida) {
+  const lista = extrairListaDeCookies(bruto);
+  if (!lista || !lista.length) {
+    return { ok: false, status: 400, corpo: { error: "nao entendi o corpo", dica: "mande o array JSON do Cookie-Editor (Export -> JSON)" } };
   }
-  const cookies = bruto
+  const cookies = lista
     .map((c) => {
-      const out = {
-        name: c.name,
-        value: c.value,
-        domain: c.domain,
-        path: c.path || "/",
-        httpOnly: !!c.httpOnly,
-        secure: !!c.secure,
-      };
+      const out = { name: c.name, value: c.value, domain: c.domain, path: c.path || "/", httpOnly: !!c.httpOnly, secure: !!c.secure };
       const exp = c.expires > 0 ? c.expires : c.expirationDate > 0 ? c.expirationDate : 0;
       if (exp) out.expires = Math.floor(exp);
       const ss = String(c.sameSite || "").toLowerCase();
@@ -245,7 +234,7 @@ app.post("/login/cookies", requireSecret, async (req, res) => {
     })
     .filter((c) => c.name && c.value && c.domain);
 
-  const plat = String(req.query.platform || "").toLowerCase();
+  const plat = String(plataformaPedida || "").toLowerCase();
   if (PROFILES[plat]) fs.writeFileSync(path.join(USER_DATA, ".active-platform"), plat);
 
   await fecharContexto();
@@ -276,30 +265,65 @@ app.post("/login/cookies", requireSecret, async (req, res) => {
       JSON.stringify({ em: new Date().toISOString(), total: cookies.length, dominios: [...new Set(cookies.map((c) => c.domain))], plataforma: plataforma() })
     );
   } catch {}
-  res.json({ status: "ok", total_recebidos: cookies.length, platform: plataforma(), collaboratorSwitch: switchFeito });
+  return { ok: true, status: 200, corpo: { status: "ok", total_recebidos: cookies.length, platform: plataforma(), collaboratorSwitch: switchFeito } };
+}
+
+app.post("/login/cookies", requireSecret, async (req, res) => {
+  const r = await injetarCookies(req.body, req.query.platform);
+  return res.status(r.status).json(r.corpo);
 });
 
-app.get("/debug/session", requireSecret, async (_req, res) => {
-  let injecao = null;
+// ---- pagina de colagem (sem terminal) ----
+const tokensUpload = new Map(); // token -> expira em ms
+
+app.post("/upload-token", requireSecret, (_req, res) => {
+  const t = require("node:crypto").randomBytes(18).toString("hex");
+  tokensUpload.set(t, Date.now() + 15 * 60 * 1000);
+  res.json({ url: `https://ml.forgez.me/upload?t=${t}`, validade_min: 15 });
+});
+
+const PAGINA = (t) => `<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<title>Injetar sessao do Mercado Livre</title>
+<style>body{font:15px system-ui;background:#141317;color:#eee;margin:0;padding:24px;max-width:760px}
+textarea{width:100%;height:220px;background:#0d0c0f;color:#9ef;border:1px solid #333;border-radius:8px;padding:10px;font:12px ui-monospace}
+button{margin-top:10px;background:#f95c1f;color:#fff;border:0;border-radius:8px;padding:12px 20px;font-weight:600;cursor:pointer}
+pre{background:#0d0c0f;border:1px solid #333;border-radius:8px;padding:10px;white-space:pre-wrap}</style>
+<h2>Injetar sessao do Mercado Livre</h2>
+<p>No Chrome logado: <b>Cookie-Editor</b> &rarr; <b>Export &rarr; JSON</b>. Cole abaixo e envie.</p>
+<form method="POST" action="/upload">
+<input type="hidden" name="t" value="${t}">
+<textarea name="cookies" placeholder='[ { "name": "...", "value": "...", "domain": ".mercadolivre.com.br" } ]'></textarea>
+<button type="submit">Enviar cookies</button>
+</form>
+<p style="color:#888;font-size:12px">O JSON so vai para o seu container, por HTTPS. Nao passa por terceiros.</p>`;
+
+app.get("/upload", (req, res) => {
+  const t = String(req.query.t || "");
+  const exp = tokensUpload.get(t);
+  if (!exp || exp < Date.now()) return res.status(401).send("link expirado: gere outro com POST /upload-token");
+  res.type("html").send(PAGINA(t));
+});
+
+app.post("/upload", express.urlencoded({ extended: false, limit: "2mb" }), async (req, res) => {
+  const t = String((req.body && req.body.t) || "");
+  const exp = tokensUpload.get(t);
+  if (!exp || exp < Date.now()) return res.status(401).send("link expirado: gere outro com POST /upload-token");
+  tokensUpload.delete(t); // uso unico
+  const r = await injetarCookies(String((req.body && req.body.cookies) || ""), "mac");
+  const corpo = r.ok
+    ? `Sessao injetada: ${r.corpo.total_recebidos} cookies.<br>Confira: <a style="color:#9ef" href="/session-check-status">status</a>`
+    : `Falhou: ${JSON.stringify(r.corpo)}`;
+  res.type("html").send(`<body style="font:15px system-ui;background:#141317;color:#eee;padding:24px"><pre>${corpo}</pre></body>`);
+});
+
+app.get("/session-check-status", async (_req, res) => {
   try {
-    injecao = JSON.parse(fs.readFileSync(path.join(USER_DATA, ".ultima-injecao"), "utf8"));
-  } catch {}
-  let cookies = [];
-  try {
-    const context = await abrirContexto();
-    cookies = await context.cookies();
+    const p = await abaDoPainel();
+    const logado = !/\/login|\/registration|account-verification/i.test(p.url());
+    return res.json({ logado, url: p.url() });
   } catch (e) {
-    return res.json({ injecao, erro_contexto: String(e.message).slice(0, 120) });
+    return res.status(401).json({ logado: false, erro: String(e.message).slice(0, 120) });
   }
-  const dominios = [...new Set(cookies.map((c) => c.domain))];
-  return res.json({
-    injecao,
-    cookies_no_perfil: cookies.length,
-    dominios,
-    tem_orguseridp: cookies.some((c) => c.name === "orguseridp"),
-    tem_sessao_ml: cookies.some((c) => /ssid|cid|csrf/i.test(c.name)),
-    amostra_nomes: cookies.slice(0, 12).map((c) => c.name),
-  });
 });
 
 app.get("/session-check", requireSecret, async (_req, res) => {
