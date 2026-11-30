@@ -420,9 +420,14 @@ export function converterLinkAfiliado(
 
     if (loja === "mercadolivre" && ml) {
       const t = lerTagMercadoLivre(ml);
-      if (t.word) u.searchParams.set("matt_word", t.word);
-      if (t.tool) u.searchParams.set("matt_tool", t.tool);
-      return { urlAfiliado: u.toString(), loja, convertido: t.completa };
+      // O link que vem de busca do ML carrega um fragmento gigante
+      // (#polycard_client=search-desktop&be_origin=searchv2&tracking_id=...&sid=search)
+      // e dezenas de parametros de SERP. Nada disso e necessario para creditar:
+      // o ML olha matt_word + matt_tool. Reconstroi a URL do zero, sem hash.
+      const limpa = new URL(u.origin + u.pathname);
+      if (t.word) limpa.searchParams.set("matt_word", t.word);
+      if (t.tool) limpa.searchParams.set("matt_tool", t.tool);
+      return { urlAfiliado: limpa.toString(), loja, convertido: t.completa };
     }
 
     if (loja === "shopee" && shp) {

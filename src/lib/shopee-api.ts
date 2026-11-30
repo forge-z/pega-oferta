@@ -98,6 +98,33 @@ export async function gerarLinkCurtoShopee(
 export async function finalizarLinkAfiliado<
   T extends { urlAfiliado: string; loja: LojaDetectada; convertido: boolean },
 >(conv: T, urlProduto: string): Promise<T> {
+  // Mercado Livre: o link oficial curto (meli.la) sai de um Chromium logado no
+  // painel de afiliados, servido pelo container ml-affiliate. Sem ele, fica o
+  // link limpo com matt_word + matt_tool.
+  if (conv.loja === "mercadolivre") {
+    const base = (process.env.ML_AFFILIATE_URL || "").trim().replace(/\/+$/, "");
+    if (!base) return conv;
+    try {
+      const controle = new AbortController();
+      const timer = setTimeout(() => controle.abort(), 25000);
+      const res = await fetch(`${base}/convert?url=${encodeURIComponent(conv.urlAfiliado)}`, {
+        headers: { "x-webhook-secret": process.env.ML_AFFILIATE_SECRET || "" },
+        signal: controle.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const dados = (await res.json()) as { shortlink?: string };
+        const curto = (dados.shortlink || "").trim();
+        if (/meli\.la|mercadolivre\.com\/sec/i.test(curto)) {
+          return { ...conv, urlAfiliado: curto, convertido: true };
+        }
+      }
+    } catch {
+      /* sem servico no ar: segue com o link limpo */
+    }
+    return conv;
+  }
+
   if (conv.loja !== "shopee") return conv;
   // Sem acesso a Open API da Shopee nao ha link oficial: usa o encurtador de reserva.
   if (!credenciaisShopee()) {

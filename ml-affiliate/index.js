@@ -1,0 +1,301 @@
+/**
+ * ml-affiliate — gera link curto oficial do Mercado Livre (meli.la).
+ *
+ * O ML nao tem API publica de afiliado: o botao "Gerar" do Linkbuilder chama um
+ * endpoint interno. Aqui um Chromium mantem a sessao da conta (injetada por
+ * cookies, nunca por senha) e chama esse mesmo endpoint de dentro da aba do
+ * painel, com a mesma origem, cookies e CSRF.
+ */
+const express = require("express");
+const axios = require("axios");
+const fs = require("node:fs");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const PORT = Number(process.env.PORT) || 3200;
+const SECRET = process.env.WEBHOOK_SECRET || "";
+const USER_DATA = process.env.USER_DATA_DIR || "/app/user_data";
+const MATT_TOOL = (process.env.ML_MATT_TOOL || "").trim();
+const EXPECTED_TAG = (process.env.ML_EXPECTED_TAG || "").trim();
+const EXTRA_TAGS = (process.env.ML_EXTRA_TAGS || "").split(",").map((s) => s.trim()).filter(Boolean);
+const TAGS = [EXPECTED_TAG, ...EXTRA_TAGS].filter(Boolean);
+const COLLAB_ROOT = (process.env.ML_COLLABORATOR_ROOT_ID || "").trim();
+const VIA = (process.env.ML_CONVERT_VIA || "api").toLowerCase();
+
+const PANEL_URL = "https://www.mercadolivre.com.br/afiliados/linkbuilder";
+const CREATE_LINK_PATH = "/affiliate-program/api/v2/affiliates/createLink";
+const SHORTLINK_RE = /https?:\/\/(?:meli\.la|mercadolivre\.com\/sec)\/[A-Za-z0-9]+/;
+
+const PROFILES = {
+  mac: {
+    userAgent:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36",
+    viewport: { width: 1280, height: 800 },
+  },
+  pi: {
+    userAgent:
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36",
+    viewport: { width: 1280, height: 800 },
+  },
+};
+const BASE_ARGS = ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"];
+
+let ctx = null;
+let page = null;
+let pageAbertaEm = 0;
+let expiradaAte = 0; // quando > Date.now(), evita bater no painel de novo
+const cache = new Map(); // urlLimpa -> { shortlink, em }
+const CACHE_MS = 6 * 60 * 60 * 1000;
+
+function plataforma() {
+  try {
+    const p = fs.readFileSync(path.join(USER_DATA, ".active-platform"), "utf8").trim();
+    return PROFILES[p] ? p : "mac";
+  } catch {
+    return "mac";
+  }
+}
+
+function launchOpts() {
+  const perfis = PROFILES[plataforma()] || PROFILES.mac;
+  return {
+    headless: true,
+    args: BASE_ARGS,
+    userAgent: perfis.userAgent,
+    viewport: perfis.viewport,
+  };
+}
+
+async function abrirContexto() {
+  fs.mkdirSync(USER_DATA, { recursive: true });
+  if (!ctx) ctx = await chromium.launchPersistentContext(USER_DATA, launchOpts());
+  return ctx;
+}
+
+async function fecharContexto() {
+  if (ctx) {
+    await ctx.close().catch(() => {});
+    ctx = null;
+    page = null;
+  }
+}
+
+async function abaDoPainel() {
+  const context = await abrirContexto();
+  const velha = !page || page.isClosed() || Date.now() - pageAbertaEm > 10 * 60 * 1000;
+  if (velha) {
+    if (page && !page.isClosed()) await page.close().catch(() => {});
+    page = await context.newPage();
+    await page.goto(PANEL_URL, { waitUntil: "domcontentloaded", timeout: 45000 });
+    pageAbertaEm = Date.now();
+    if (/\/login|\/registration|account-verification/i.test(page.url())) {
+      throw new Error("sessao_expirada");
+    }
+  }
+  return page;
+}
+
+function chaveResp(item) {
+  if (item.error_code != null || !item.short_url) {
+    const code = Number(item.error_code);
+    const kind = code === 109 ? "tag_nao_associada" : code === 111 ? "fora_do_programa" : code === 100 ? "url_invalida" : "item_error";
+    return { ok: false, kind, detail: item.message || "" };
+  }
+  const m = String(item.short_url).match(SHORTLINK_RE);
+  if (!m) return { ok: false, kind: "resposta_invalida" };
+  if (EXPECTED_TAG && item.tag && item.tag !== EXPECTED_TAG && !TAGS.includes(item.tag)) {
+    return { ok: false, kind: "conta_errada", detail: `tag ${item.tag}` };
+  }
+  if (MATT_TOOL && item.long_url) {
+    try {
+      const mt = new URL(item.long_url).searchParams.get("matt_tool");
+      if (mt && mt !== MATT_TOOL) return { ok: false, kind: "conta_errada", detail: `matt_tool ${mt}` };
+    } catch {}
+  }
+  return { ok: true, shortlink: m[0] };
+}
+
+async function criarLink(produtoUrl, tag) {
+  const p = await abaDoPainel();
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    const r = await p.evaluate(
+      async ({ caminho, url, etiqueta }) => {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        const headers = { "Content-Type": "application/json", Accept: "application/json, text/plain, */*" };
+        if (meta && meta.content) headers["x-csrf-token"] = meta.content;
+        const res = await fetch(caminho, {
+          method: "POST",
+          headers,
+          credentials: "same-origin",
+          body: JSON.stringify({ urls: [url], tag: etiqueta }),
+        });
+        return { status: res.status, texto: await res.text() };
+      },
+      { caminho: CREATE_LINK_PATH, url: produtoUrl, etiqueta: tag }
+    );
+    if (r.status === 401 || r.status === 403) {
+      // CSRF velho: fecha a aba e tenta de novo uma vez
+      if (page) await page.close().catch(() => {});
+      page = null;
+      if (tentativa === 0) continue;
+      return { ok: false, kind: "sessao_expirada" };
+    }
+    if (r.status !== 200) return { ok: false, kind: "http", detail: `HTTP ${r.status}` };
+    try {
+      const j = JSON.parse(r.texto);
+      const item = j && j.urls && j.urls[0];
+      if (!item) return { ok: false, kind: "resposta_invalida" };
+      return chaveResp(item);
+    } catch (e) {
+      return { ok: false, kind: "resposta_invalida", detail: String(e.message).slice(0, 80) };
+    }
+  }
+  return { ok: false, kind: "desconhecido" };
+}
+
+function isCleanProductUrl(u) {
+  return /\/p\/MLB\d+/i.test(u) || /\/MLB-?\d{6,}/i.test(u);
+}
+
+async function resolverAteProduto(rawUrl, maxHops = 4) {
+  let atual = rawUrl;
+  for (let i = 0; i < maxHops; i++) {
+    if (isCleanProductUrl(atual)) return atual.split("#")[0];
+    let res;
+    try {
+      res = await axios.get(atual, {
+        maxRedirects: 0,
+        timeout: 10000,
+        validateStatus: (s) => s >= 200 && s < 400,
+        headers: { "User-Agent": (PROFILES[plataforma()] || PROFILES.mac).userAgent },
+      });
+    } catch {
+      return null;
+    }
+    const loc = res.headers && res.headers.location;
+    if (!loc) return null;
+    atual = new URL(loc, atual).toString();
+    if (isCleanProductUrl(atual)) return atual.split("#")[0];
+    if (/(?:\/captcha\/wall|gz\/account-verification)/i.test(atual)) return null;
+  }
+  return null;
+}
+
+const app = express();
+app.use(express.json({ limit: "2mb" }));
+
+function requireSecret(req, res, next) {
+  if (!SECRET) return res.status(500).json({ error: "WEBHOOK_SECRET nao configurado" });
+  if (req.get("x-webhook-secret") !== SECRET) return res.status(401).json({ error: "secret invalido" });
+  next();
+}
+
+app.get("/health", (_req, res) => res.json({ ok: true, via: VIA, tags: TAGS.length, cache: cache.size }));
+
+app.post("/login/cookies", requireSecret, async (req, res) => {
+  const bruto = req.body;
+  if (!Array.isArray(bruto) || !bruto.length) return res.status(400).json({ error: "envie um array de cookies" });
+  const cookies = bruto
+    .map((c) => {
+      const out = {
+        name: c.name,
+        value: c.value,
+        domain: c.domain,
+        path: c.path || "/",
+        httpOnly: !!c.httpOnly,
+        secure: !!c.secure,
+      };
+      const exp = c.expires > 0 ? c.expires : c.expirationDate > 0 ? c.expirationDate : 0;
+      if (exp) out.expires = Math.floor(exp);
+      const ss = String(c.sameSite || "").toLowerCase();
+      if (ss === "strict") out.sameSite = "Strict";
+      else if (ss === "lax") out.sameSite = "Lax";
+      else if (ss === "no_restriction" || ss === "none") out.sameSite = "None";
+      return out;
+    })
+    .filter((c) => c.name && c.value && c.domain);
+
+  const plat = String(req.query.platform || "").toLowerCase();
+  if (PROFILES[plat]) fs.writeFileSync(path.join(USER_DATA, ".active-platform"), plat);
+
+  await fecharContexto();
+  const context = await chromium.launchPersistentContext(USER_DATA, launchOpts());
+  await context.addCookies(cookies);
+  let switchFeito = { switched: false, skipped: true };
+  if (COLLAB_ROOT) {
+    const pg = await context.newPage();
+    try {
+      await pg.goto(
+        `https://www.mercadolivre.com.br/accounts-widget/switch/user/collaborator?root_user_id=${encodeURIComponent(COLLAB_ROOT)}`,
+        { waitUntil: "domcontentloaded", timeout: 30000 }
+      );
+      switchFeito = { switched: true };
+    } catch (e) {
+      switchFeito = { switched: false, error: String(e.message).slice(0, 120) };
+    } finally {
+      await pg.close().catch(() => {});
+    }
+  }
+  await context.close();
+  ctx = null;
+  page = null;
+  expiradaAte = 0;
+  res.json({ status: "ok", total_recebidos: cookies.length, platform: plataforma(), collaboratorSwitch: switchFeito });
+});
+
+app.get("/session-check", requireSecret, async (_req, res) => {
+  try {
+    const p = await abaDoPainel();
+    const logado = !/\/login|\/registration|account-verification/i.test(p.url());
+    const texto = await p.evaluate(() => document.body.innerText.slice(0, 4000));
+    const tag = (texto.match(/Etiqueta em uso:\s*\n?\s*(\S+)/) || [])[1] || "";
+    return res.status(logado ? 200 : 401).json({ logado, tag, url: p.url() });
+  } catch (e) {
+    expiradaAte = Date.now() + 2 * 60 * 1000;
+    return res.status(401).json({ logado: false, erro: String(e.message).slice(0, 120) });
+  }
+});
+
+app.get("/convert", requireSecret, async (req, res) => {
+  const alvo = String(req.query.url || "").trim();
+  const tag = String(req.query.tag || EXPECTED_TAG || "").trim();
+  if (!/^https?:\/\//i.test(alvo)) return res.status(400).json({ error: "url invalida" });
+  if (TAGS.length && !TAGS.includes(tag)) return res.status(400).json({ error: `tag nao permitida: ${tag}` });
+  if (Date.now() < expiradaAte) return res.status(401).json({ error: "sessao expirada", kind: "sessao_expirada" });
+
+  const emCache = cache.get(alvo);
+  if (emCache && Date.now() - emCache.em < CACHE_MS) {
+    return res.json({ shortlink: emCache.shortlink, via: "cache" });
+  }
+  if (MATT_TOOL && alvo.includes(`matt_tool=${MATT_TOOL}`)) {
+    return res.json({ shortlink: alvo, via: "ja_era_minha" });
+  }
+
+  const produto = await resolverAteProduto(alvo);
+  if (!produto) return res.status(400).json({ error: "nao consegui resolver a URL ate um produto do ML" });
+  const chave = produto.replace(/[?#].*$/, "");
+  const doCache = cache.get(chave);
+  if (doCache && Date.now() - doCache.em < CACHE_MS) return res.json({ shortlink: doCache.shortlink, via: "cache" });
+
+  try {
+    const r = await criarLink(chave, tag);
+    if (!r.ok) {
+      if (r.kind === "sessao_expirada") expiradaAte = Date.now() + 2 * 60 * 1000;
+      return res.status(r.kind === "sessao_expirada" ? 401 : 400).json({ error: r.detail || r.kind, kind: r.kind });
+    }
+    cache.set(chave, { shortlink: r.shortlink, em: Date.now() });
+    return res.json({ shortlink: r.shortlink, via: "api", produto: chave });
+  } catch (e) {
+    if (String(e.message) === "sessao_expirada") expiradaAte = Date.now() + 2 * 60 * 1000;
+    return res.status(401).json({ error: "sessao expirada", kind: "sessao_expirada" });
+  }
+});
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`[ml-affiliate] ouvindo em 0.0.0.0:${PORT} | via=${VIA} | tags=${TAGS.join(",") || "(nenhuma)"}`);
+});
+
+process.on("SIGTERM", async () => {
+  await fecharContexto();
+  process.exit(0);
+});
