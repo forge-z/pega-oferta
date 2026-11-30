@@ -436,6 +436,24 @@ export function converterLinkAfiliado(
     }
 
     if (loja === "shopee" && shp) {
+      // Rastreio de terceiro (veio de link de outro afiliado ou de campanha):
+      // sai tudo, entra so a nossa assinatura. gads_t_sig/base64 e assinatura de
+      // Google Ads de outra conta e nao deve viajar no nosso link.
+      for (const p of [
+        "__mobile__",
+        "exp_group",
+        "gads_t_sig",
+        "sp_atk",
+        "xptdk",
+        "utm_term",
+        "utm_campaign",
+        "utm_content",
+        "af_siteid",
+        "af_click_lookback",
+        "pid",
+      ]) {
+        u.searchParams.delete(p);
+      }
       u.searchParams.set("utm_source", `an_${shp}`);
       u.searchParams.set("utm_medium", "affiliates");
       return { urlAfiliado: u.toString(), loja, convertido: true };
