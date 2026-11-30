@@ -49,6 +49,18 @@ export async function GET(req: Request) {
     ? (db.prepare(`SELECT id, titulo, status, nichos, url_afiliado, criado_em FROM ofertas WHERE titulo LIKE ? OR url_original LIKE ? ORDER BY criado_em DESC LIMIT 10`).all(`%${busca}%`, `%${busca}%`) as Array<Record<string, unknown>>)
     : [];
 
+  let enviosDaOferta: Array<Record<string, unknown>> = [];
+  if (ofertaId) {
+    try {
+      enviosDaOferta = db
+        .prepare(
+          `SELECT destino, canal, status, erro, criado_em FROM envios
+           WHERE oferta_id = ? ORDER BY criado_em DESC LIMIT 20`
+        )
+        .all(ofertaId) as Array<Record<string, unknown>>;
+    } catch {}
+  }
+
   let curtos: Array<Record<string, unknown>> = [];
   try {
     curtos = db
@@ -86,5 +98,6 @@ export async function GET(req: Request) {
     esteira,
     busca: busca ? filtradas : undefined,
     esteira_da_oferta: esteiraDaOferta,
+    envios_da_oferta: enviosDaOferta,
   });
 }
