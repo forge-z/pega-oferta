@@ -16,6 +16,8 @@ export const config = {
 const ROTAS_PUBLICAS: Array<{ metodos: string[]; rota: RegExp }> = [
   { metodos: ["GET", "POST"], rota: /^\/api\/auth\/?$/ },
   { metodos: ["POST"], rota: /^\/api\/cupons\/[^/]+\/reportar\/?$/ },
+  // diagnostico do caminho ML -> meli.la: protegido pelo proprio x-diag-secret
+  { metodos: ["GET"], rota: /^\/api\/diag\/ml\/?$/ },
 ];
 
 const METODOS_SEGUROS = new Set(["GET", "HEAD", "OPTIONS"]);
