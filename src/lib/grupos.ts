@@ -344,7 +344,7 @@ export function classificarOfertasPendentes(): number {
     .prepare(
       `SELECT o.id, o.titulo, COALESCE(f.nicho, '') AS nicho_fonte
        FROM ofertas o LEFT JOIN fontes f ON f.id = o.fonte_id
-       WHERE o.nichos IS NULL LIMIT 2000`
+       WHERE o.nichos IS NULL OR TRIM(COALESCE(o.nichos, '')) = '' LIMIT 2000`
     )
     .all() as Array<{ id: string; titulo: string; nicho_fonte: string }>;
   const upd = db.prepare("UPDATE ofertas SET nichos = ? WHERE id = ?");
