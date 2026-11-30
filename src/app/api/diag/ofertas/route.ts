@@ -1,20 +1,20 @@
 import { NextResponse } from "next/server";
 import { getDbV4 } from "@/lib/db-v4";
 import { motivoBloqueioLink } from "@/lib/disparador";
+import { conferirSegredoDiag } from "@/lib/segredo-interno";
 
 export const dynamic = "force-dynamic";
 
-/** Ultimas ofertas e o que cada grupo decidiu. Protegido pelo ML_AFFILIATE_SECRET. */
+/** Ultimas ofertas e o que cada grupo decidiu. Exige login + x-diag-secret (DIAG_SECRET). */
 export async function GET(req: Request) {
-  const segredo = process.env.ML_AFFILIATE_SECRET || "";
-  if (!segredo) return NextResponse.json({ erro: "segredo ausente" }, { status: 500 });
-  if (req.headers.get("x-diag-secret") !== segredo) return NextResponse.json({ erro: "nao autorizado" }, { status: 401 });
+  const auth = conferirSegredoDiag(req.headers);
+  if (!auth.ok) return NextResponse.json({ erro: auth.erro }, { status: auth.status });
 
   const db = getDbV4();
   const marca = db.prepare("SELECT * FROM marcas ORDER BY criado_em ASC LIMIT 1").get();
   const ofertas = db
     .prepare(
-      `SELECT id, titulo, loja, status, nichos, exemplo, fonte_id, url_afiliado, url_original, preco, desconto_pct, cupom, criado_em
+      `SELECT id, titulo, loja, status, nichos, exemplo, fonte_id, url_afiliado, url_original, link_proprio, preco, desconto_pct, cupom, criado_em
        FROM ofertas ORDER BY criado_em DESC LIMIT 15`
     )
     .all() as Array<Record<string, unknown>>;

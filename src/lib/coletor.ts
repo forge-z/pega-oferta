@@ -248,6 +248,8 @@ export interface LinkDaLoja {
   urlLoja: string;
   urlAfiliado: string;
   loja: LojaDetectada;
+  /** 1 = curto do ML saiu do /convert com a etiqueta da marca (ofertas.link_proprio). */
+  linkProprio: number;
 }
 
 /**
@@ -270,8 +272,8 @@ export async function linkDaLojaComTag(destino: string, marca: Marca): Promise<L
   if (!ehLojaOficial(loja)) return null;
   // Link curto da Shopee que nao abriu ate o produto: e o link do agregador (comissao dele). Descarta.
   if (linkCurtoShopee(final)) return null;
-  const conv = await finalizarLinkAfiliado(converterLinkAfiliado(final, marca), final);
-  return { urlLoja: final, urlAfiliado: conv.urlAfiliado, loja: conv.loja };
+  const conv = await finalizarLinkAfiliado(converterLinkAfiliado(final, marca), final, marca);
+  return { urlLoja: final, urlAfiliado: conv.urlAfiliado, loja: conv.loja, linkProprio: conv.linkProprio ? 1 : 0 };
 }
 
 async function coletarPromobit(fonte: Fonte, marca: Marca): Promise<ResultadoColeta> {
@@ -350,9 +352,9 @@ async function coletarPromobit(fonte: Fonte, marca: Marca): Promise<ResultadoCol
     const insertStmt = db.prepare(`
       INSERT INTO ofertas (
         id, marca_id, fonte_id, titulo, loja, preco, preco_antigo, desconto_pct,
-        cupom, url_original, url_afiliado, imagem_url, hash_dedup, status,
+        cupom, url_original, url_afiliado, link_proprio, imagem_url, hash_dedup, status,
         cliques, exemplo, origem_label, texto_original, criado_em, enviada_em
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL)
     `);
 
     for (const o of lista) {
@@ -438,6 +440,7 @@ async function coletarPromobit(fonte: Fonte, marca: Marca): Promise<ResultadoCol
         cupom,
         link.urlLoja,
         link.urlAfiliado,
+        link.linkProprio,
         imagem,
         hashDedup,
         origemLabel,
@@ -599,9 +602,9 @@ async function coletarPechinchou(fonte: Fonte, marca: Marca): Promise<ResultadoC
     const insertStmt = db.prepare(`
       INSERT INTO ofertas (
         id, marca_id, fonte_id, titulo, loja, preco, preco_antigo, desconto_pct,
-        cupom, url_original, url_afiliado, imagem_url, hash_dedup, status,
+        cupom, url_original, url_afiliado, link_proprio, imagem_url, hash_dedup, status,
         cliques, exemplo, origem_label, texto_original, criado_em, enviada_em
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL)
     `);
 
     for (const p of lista) {
@@ -639,7 +642,7 @@ async function coletarPechinchou(fonte: Fonte, marca: Marca): Promise<ResultadoC
           res.duplicadas++;
           continue;
         }
-        const conv = { urlAfiliado: lojaLink.urlAfiliado, loja: lojaLink.loja };
+        const conv = { urlAfiliado: lojaLink.urlAfiliado, loja: lojaLink.loja, linkProprio: lojaLink.linkProprio };
         const precoAntigo = antigo > preco ? antigo : null;
         const desconto = precoAntigo ? Math.round(((precoAntigo - preco) / precoAntigo) * 100) : null;
         const cupom =
@@ -666,6 +669,7 @@ async function coletarPechinchou(fonte: Fonte, marca: Marca): Promise<ResultadoC
           cupom,
           urlLoja,
           conv.urlAfiliado,
+          conv.linkProprio,
           p.image || "",
           hashDedup,
           p.store?.name ? `Pechinchou · ${p.store.name}` : "Pechinchou",
@@ -764,9 +768,9 @@ export async function coletarFonteRss(fonte: Fonte): Promise<ResultadoColeta> {
     const insertStmt = db.prepare(`
       INSERT INTO ofertas (
         id, marca_id, fonte_id, titulo, loja, preco, preco_antigo, desconto_pct,
-        cupom, url_original, url_afiliado, imagem_url, hash_dedup, status,
+        cupom, url_original, url_afiliado, link_proprio, imagem_url, hash_dedup, status,
         cliques, exemplo, origem_label, texto_original, criado_em, enviada_em
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova', 0, 0, ?, ?, ?, NULL)
     `);
 
     for (const bloco of limiteItens) {
@@ -809,7 +813,7 @@ export async function coletarFonteRss(fonte: Fonte): Promise<ResultadoColeta> {
       }
       const liberarRss = reservarDedup(hashDedup, titulo);
 
-      const conv = await finalizarLinkAfiliado(converterLinkAfiliado(urlExpandida, marca), urlExpandida);
+      const conv = await finalizarLinkAfiliado(converterLinkAfiliado(urlExpandida, marca), urlExpandida, marca);
       // So link oficial de loja (Amazon, Mercado Livre, Shopee, AliExpress)
       if (!ehLojaOficial(conv.loja)) {
         res.filtradas++;
@@ -836,6 +840,7 @@ export async function coletarFonteRss(fonte: Fonte): Promise<ResultadoColeta> {
         cupom,
         urlExpandida,
         conv.urlAfiliado,
+        conv.linkProprio ? 1 : 0,
         imagem,
         hashDedup,
         fonte.nome,

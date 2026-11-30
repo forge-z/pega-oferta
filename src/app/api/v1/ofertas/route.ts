@@ -65,9 +65,9 @@ export async function POST(req: Request) {
   db.prepare(`
     INSERT INTO ofertas (
       id, marca_id, fonte_id, titulo, loja, preco, preco_antigo, desconto_pct,
-      cupom, url_original, url_afiliado, imagem_url, hash_dedup, status,
+      cupom, url_original, url_afiliado, link_proprio, imagem_url, hash_dedup, status,
       cliques, exemplo, texto_original, origem_label, criado_em, enviada_em
-    ) VALUES (?, ?, 'api_v1', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, NULL)
+    ) VALUES (?, ?, 'api_v1', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, NULL)
   `).run(
     id,
     marca.id,
@@ -79,6 +79,7 @@ export async function POST(req: Request) {
     parseada.cupom,
     parseada.url_original,
     parseada.url_afiliado,
+    parseada.link_proprio,
     imagem,
     parseada.hash_dedup,
     statusInicial,

@@ -1,6 +1,8 @@
 // Catalogo de nichos: cada grupo escolhe os seus, cada oferta e classificada aqui.
 // Palavra com "!" no fim so casa a palavra inteira (ex.: "pet!" nao pega "peteca").
 // Sem "!", casa o comeco da palavra (ex.: "game" pega "gamer" e "games").
+// Titulo e palavras-chave passam pela MESMA reducao de plural (colchoes -> colchao,
+// lencois -> lencol, bebes -> bebe), entao basta cadastrar o singular.
 
 export interface FonteNicho {
   nome: string;
@@ -25,7 +27,8 @@ export const NICHOS: Nicho[] = [
     nome: "Tech & Informática",
     palavras: [
       "notebook", "pc!", "computador", "monitor", "ssd", "hd!", "placa de video", "placa mae", "processador",
-      "ryzen", "intel", "memoria ram", "teclado", "mouse", "webcam", "roteador", "impressora", "fone",
+      // "intel!" inteira: prefixo pegava "inteligente"
+      "ryzen", "intel!", "memoria ram", "teclado", "mouse", "webcam", "roteador", "impressora", "fone",
       "headset", "earbud", "caixa de som", "soundbar", "tv!", "smart tv", "televis", "tablet", "ipad",
       "kindle", "smartwatch", "smartband", "apple watch", "carregador", "power bank", "cabo usb",
       "filtro de linha", "alexa", "echo dot", "projetor", "camera", "drone", "pendrive", "cartao de memoria",
@@ -47,7 +50,10 @@ export const NICHOS: Nicho[] = [
     nome: "Games",
     palavras: [
       "game", "playstation", "ps4!", "ps5!", "xbox", "nintendo", "switch!", "console", "dualsense",
-      "controle sem fio", "joystick", "steam", "jogo!", "jogos!",
+      "controle sem fio", "joystick", "steam",
+      // "jogo" sozinho pegava "jogo de cama", "jogo de panelas", "jogo de chaves"
+      "jogo para ps", "jogo para xbox", "jogo para nintendo", "jogo para switch", "jogo para pc!",
+      "jogo midia fisica", "jogo digital",
     ],
     fontes: [promobit("games", "Games e Consoles")],
   },
@@ -77,7 +83,7 @@ export const NICHOS: Nicho[] = [
       "perfume", "eau de", "colonia", "maquiagem", "batom", "base liquida", "rimel", "mascara de cilios",
       "shampoo", "condicionador", "creme", "hidratante", "protetor solar", "skin care", "serum", "secador",
       "chapinha", "prancha", "escova rotativa", "barbeador", "aparador", "desodorante", "sabonete",
-      "escova de dente", "creme dental", "boticario", "natura", "loreal", "nivea",
+      "escova de dente", "creme dental", "boticario", "natura!", "loreal", "nivea",
     ],
     fontes: [promobit("perfumes-e-beleza", "Perfumes e Beleza"), promobit("saude-e-higiene", "Saúde e Higiene")],
   },
@@ -111,7 +117,8 @@ export const NICHOS: Nicho[] = [
     id: "bebes",
     nome: "Bebês & Crianças",
     palavras: [
-      "bebe", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "reborn", "cadeira para auto", "cadeira auto", "bebe conforto", "lencos umedecidos", "lenco umedecido", "fraldas", "chupetas", "mamadeiras", "macacoes", "toalhas umedecidas", "carrinhos de bebe", "crianca", "brinquedo", "lego", "boneca", "barbie",
+      // "bebe!" inteira: prefixo pegava "bebedouro"/"bebedor" (bebes vira bebe pela reducao)
+      "bebe!", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "reborn", "cadeira para auto", "cadeira auto", "bebe conforto", "lencos umedecidos", "lenco umedecido", "fraldas", "chupetas", "mamadeiras", "macacoes", "toalhas umedecidas", "carrinhos de bebe", "crianca", "brinquedo", "lego", "boneca", "barbie",
       "hot wheels", "carrinho de bebe", "mamadeira", "chupeta", "lenco umedecido", "berco", "cadeirinha",
       "fisher-price", "mega bloks",
       // brinquedos que nao traziam o vocabulario de bebe e ficavam sem nicho
@@ -200,11 +207,17 @@ export const NICHOS: Nicho[] = [
       "colecoes",
       "colecionador",
       "fabulas",
-      "contos",
+      // "contos" vira "conto" na reducao de plural: inteira para nao pegar "contorno"
+      "contos!",
       "historinhas",
-      "box!",
+      // "box" e "manga" sozinhos pegavam "box banheiro" e "camiseta manga longa"
+      "box de livro",
+      "box livro",
       "hq!",
-      "manga!",
+      "manga vol",
+      "manga panini",
+      "manga jbc",
+      "manga newpop",
       "quadrinho",
       "graphic novel",
       "trilogia",
@@ -238,7 +251,13 @@ export const NICHOS: Nicho[] = [
   {
     id: "viagem",
     nome: "Viagem",
-    palavras: ["passagem", "passagens", "hotel", "hospedagem", "viagem", "mala de viagem", "pacote", "voo!", "voos!", "milhas"],
+    // "pacote" sozinho pegava "pacote de fraldas"
+    palavras: [
+      "passagem", "passagens", "hotel", "hospedagem", "viagem", "mala de viagem",
+      "pacote de viagem", "pacote turistico", "pacote de ferias", "voo!", "voos!",
+      // inteira: "milhas" vira "milha" e o prefixo pegaria "milhao"
+      "milhas!",
+    ],
     fontes: [promobit("viagem", "Viagem")],
   },
 ];
@@ -250,12 +269,24 @@ export const FONTES_GERAIS: FonteNicho[] = [
 
 export const NICHOS_POR_ID = new Map(NICHOS.map((n) => [n.id, n]));
 
+/** Plural -> singular aproximado: oes/aes -> ao, ais -> al, eis -> el, ois -> ol, ns -> m, s final. */
+function singular(palavra: string): string {
+  if (palavra.length < 3 || !/[a-z]s$/.test(palavra)) return palavra;
+  if (/(oes|aes)$/.test(palavra)) return `${palavra.slice(0, -3)}ao`;
+  if (/ais$/.test(palavra)) return `${palavra.slice(0, -3)}al`;
+  if (/eis$/.test(palavra)) return `${palavra.slice(0, -3)}el`;
+  if (/ois$/.test(palavra)) return `${palavra.slice(0, -3)}ol`;
+  if (/ns$/.test(palavra)) return `${palavra.slice(0, -2)}m`;
+  return palavra.slice(0, -1);
+}
+
 function normalizar(texto: string): string {
-  return ` ${texto
+  const limpo = texto
     .toLowerCase()
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9+\-]+/g, " ")} `;
+    .replace(/[^a-z0-9+\-]+/g, " ");
+  return ` ${limpo.split(" ").map(singular).join(" ")} `;
 }
 
 const PADROES = NICHOS.map((n) => ({

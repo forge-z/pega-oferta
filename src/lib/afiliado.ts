@@ -526,10 +526,23 @@ function ehEncurtador(url: string): boolean {
   }
 }
 
+/** Curto oficial do Mercado Livre (o que o /convert do ml-affiliate devolve). */
+function ehCurtoMercadoLivre(u: URL): boolean {
+  return /^(www\.)?meli\.la$/i.test(u.hostname) || /mercadoli[vb]re\.com(\.[a-z]{2})?\/sec\//i.test(u.hostname + u.pathname);
+}
+
 export function linkComTagDoUsuario(
   url: string | null | undefined,
   marca: Pick<Marca, "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id"> | null | undefined,
-  opcoes: { shopeeApiAtiva: boolean; urlOriginal?: string | null }
+  opcoes: {
+    shopeeApiAtiva: boolean;
+    urlOriginal?: string | null;
+    /**
+     * ofertas.link_proprio: 1 = o curto do ML saiu do /convert com a etiqueta da marca.
+     * null/undefined = informacao indisponivel (oferta antiga): vale a regra anterior.
+     */
+    linkProprio?: number | boolean | null;
+  }
 ): boolean {
   if (!url || !marca) return false;
   let u: URL;
@@ -546,7 +559,13 @@ export function linkComTagDoUsuario(
   // colado de terceiro traz a original curta tambem e continua barrado.
   if (ehEncurtador(url)) {
     const original = (opcoes.urlOriginal || "").trim();
-    return Boolean(original) && original !== url && linkDeLojaOficial(original) && !ehEncurtador(original);
+    const origemOk = Boolean(original) && original !== url && linkDeLojaOficial(original) && !ehEncurtador(original);
+    // Curto do Mercado Livre: quando a oferta sabe se ele veio do /convert com a etiqueta
+    // da marca (link_proprio), exige a prova. Sem a informacao, segue a regra antiga.
+    if (ehCurtoMercadoLivre(u) && opcoes.linkProprio !== undefined && opcoes.linkProprio !== null) {
+      return origemOk && Number(opcoes.linkProprio) === 1;
+    }
+    return origemOk;
   }
 
   if (loja === "amazon") {

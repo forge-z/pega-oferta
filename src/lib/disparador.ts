@@ -34,6 +34,7 @@ export function motivoBloqueioLink(oferta: Oferta, marca: Marca | undefined): st
   const comTag = linkComTagDoUsuario(oferta.url_afiliado, marca, {
     shopeeApiAtiva: Boolean(credenciaisShopee()),
     urlOriginal: oferta.url_original,
+    linkProprio: oferta.link_proprio,
   });
   return comTag ? null : MSG_SEM_SUA_TAG;
 }
@@ -44,10 +45,15 @@ const MSG_LINK_AGREGADOR =
 function dentroDaJanela(inicio: string, fim: string): boolean {
   const agora = new Date();
   const minAtual = agora.getHours() * 60 + agora.getMinutes();
-  const [hi, mi] = inicio.split(":").map(Number);
-  const [hf, mf] = fim.split(":").map(Number);
-  const minInicio = (hi || 0) * 60 + (mi || 0);
-  const minFim = (hf || 23) * 60 + (mf || 59);
+  // "00:30" e "23:00" sao validos: so cai no padrao o que faltar ou nao for numero
+  // (com ||, hora 0 virava 23 e minuto 0 virava 59).
+  // Parte vazia vira NaN (Number("") seria 0 e "" viraria 00:59).
+  const partes = (v: string) => String(v ?? "").split(":").map((p) => (p.trim() === "" ? NaN : Number(p)));
+  const valido = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) ? n : undefined);
+  const [hi, mi] = partes(inicio);
+  const [hf, mf] = partes(fim);
+  const minInicio = (valido(hi) ?? 0) * 60 + (valido(mi) ?? 0);
+  const minFim = (valido(hf) ?? 23) * 60 + (valido(mf) ?? 59);
   return minAtual >= minInicio && minAtual <= minFim;
 }
 

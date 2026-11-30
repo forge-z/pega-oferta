@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { COOKIE_NOME, usuarioPorCookie } from "@/lib/auth";
 import { tokenDoPedido, validarTokenApi } from "@/lib/api-tokens";
-import { ehChamadaInterna } from "@/lib/segredo-interno";
+import { conferirSegredoDiag, ehChamadaInterna } from "@/lib/segredo-interno";
 
 /**
  * Toda a /api exige login (negacao por padrao). Liberado sem login: so entrar/instalar
@@ -16,10 +16,7 @@ export const config = {
 const ROTAS_PUBLICAS: Array<{ metodos: string[]; rota: RegExp }> = [
   { metodos: ["GET", "POST"], rota: /^\/api\/auth\/?$/ },
   { metodos: ["POST"], rota: /^\/api\/cupons\/[^/]+\/reportar\/?$/ },
-  // diagnostico do caminho ML -> meli.la: protegido pelo proprio x-diag-secret
-  { metodos: ["GET"], rota: /^\/api\/diag\/ml\/?$/ },
-  { metodos: ["GET"], rota: /^\/api\/diag\/ofertas\/?$/ },
-  { metodos: ["POST"], rota: /^\/api\/diag\/reprocessar\/?$/ },
+  // /api/diag/* NAO e publica: exige login (ou chamada interna) E o x-diag-secret (DIAG_SECRET).
 ];
 
 const METODOS_SEGUROS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -65,6 +62,12 @@ export function middleware(req: NextRequest) {
 
   // 2. Processos locais (coletor, servico do WhatsApp)
   if (ehChamadaInterna(req.headers)) return NextResponse.next();
+
+  // 2b. /api/diag/*: o operador entra por curl com DIAG_SECRET (segredo proprio,
+  // separado do ML_AFFILIATE_SECRET). Sem o segredo, continua exigindo login.
+  if (pathname.startsWith("/api/diag/") && conferirSegredoDiag(req.headers).ok) {
+    return NextResponse.next();
+  }
 
   // 3. /api/v1 com token de API (extensao, n8n, IA). Token nao e enviado sozinho pelo navegador,
   //    entao nao precisa da checagem de origem.
