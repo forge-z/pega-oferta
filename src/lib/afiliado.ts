@@ -71,10 +71,15 @@ export function linkDeLojaOficial(url: string | null | undefined): boolean {
   const u = (url || "").trim();
   const host = hostDoLink(u);
   if (!host) return false;
+  // encurtadores que pertencem as proprias lojas: valem como link oficial
+  if (/^meli\.la$/i.test(host)) return true;
+  if (/^(shope\.ee|shp\.ee)$/i.test(host)) return true;
   if (/^s\.shopee\.com\.br$/.test(host)) return true;
   if (/^s\.click\.aliexpress\.com$/.test(host)) return /\/deep_link\.htm/i.test(u);
   if (!hostDeLoja(host)) return false;
-  if (/mercadoli[vb]re\.com(\.[a-z]{2})?\/(sec|social)\//i.test(u)) return false;
+  // /sec/ e o encurtador do ML; /social/ e a vitrine de outro afiliado
+  if (/mercadoli[vb]re\.com(\.[a-z]{2})?\/sec\//i.test(u)) return true;
+  if (/mercadoli[vb]re\.com(\.[a-z]{2})?\/social\//i.test(u)) return false;
   return true;
 }
 

@@ -367,6 +367,7 @@ interface OfertaTriagem {
   desconto_pct: number | null;
   cupom: string;
   url_afiliado: string;
+  url_original: string | null;
   nichos: string | null;
 }
 
@@ -383,7 +384,9 @@ const NOME_LOJA: Record<string, string> = {
 /** null = serve para o grupo. Texto = motivo do descarte. */
 export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem): string | null {
   const loja = detectarLoja(o.url_afiliado || "");
-  if (!linkDeLojaOficial(o.url_afiliado)) return "Sem link oficial de loja";
+  // Link curto de terceiro (is.gd/TinyURL) nao parece loja, mas a URL original
+  // sim: aceita se qualquer um dos dois aponta para a loja oficial.
+  if (!linkDeLojaOficial(o.url_afiliado) && !linkDeLojaOficial(o.url_original)) return "Sem link oficial de loja";
   if (g.lojas.length && !(g.lojas as string[]).includes(loja)) return `${NOME_LOJA[loja] || loja} desmarcada no grupo`;
   if (g.nichos.length) {
     const daOferta = (o.nichos || "").split(",").filter(Boolean);
@@ -407,7 +410,7 @@ export function triarGrupo(jid: string): { fila: number; descartadas: number } {
   classificarOfertasPendentes();
   const novas = db
     .prepare(
-      `SELECT o.id, o.preco, o.desconto_pct, o.cupom, o.url_afiliado, o.nichos FROM ofertas o
+      `SELECT o.id, o.preco, o.desconto_pct, o.cupom, o.url_afiliado, o.url_original, o.nichos FROM ofertas o
        WHERE o.exemplo = 0 AND o.status != 'descartada'
          AND NOT EXISTS (SELECT 1 FROM grupo_esteira x WHERE x.jid = ? AND x.oferta_id = o.id)`
     )
