@@ -493,6 +493,18 @@ export function linkCurtoShopee(url: string): boolean {
  * Link curto s.shopee.com.br so conta quando a API oficial da Shopee esta ligada e o link original
  * da oferta e o produto (expandido): ai foi a sua API que gerou o link curto, com a sua conta.
  */
+/** Encurtador conhecido: o host carrega o destino, nao a tag. */
+function ehEncurtador(url: string): boolean {
+  try {
+    const u = new URL(url.trim());
+    const h = u.hostname.replace(/^www\./i, "");
+    if (/^(meli\.la|shope\.ee|shp\.ee|s\.shopee\.com\.br|is\.gd|tinyurl\.com|bit\.ly|t\.co|encurtador\.com\.br)$/i.test(h)) return true;
+    return /mercadoli[vb]re\.com(\.[a-z]{2})?\/sec\//i.test(u.pathname);
+  } catch {
+    return false;
+  }
+}
+
 export function linkComTagDoUsuario(
   url: string | null | undefined,
   marca: Pick<Marca, "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id"> | null | undefined,
@@ -506,6 +518,15 @@ export function linkComTagDoUsuario(
     return false;
   }
   const loja = detectarLoja(url);
+
+  // Encurtador: a tag fica escondida atras do curto (meli.la, is.gd), entao a
+  // conferencia tem que ser pelo que a oferta ERA. Vale quando a URL original
+  // e pagina de produto oficial -- e o nosso proprio conversor. Link curto
+  // colado de terceiro traz a original curta tambem e continua barrado.
+  if (ehEncurtador(url)) {
+    const original = (opcoes.urlOriginal || "").trim();
+    return Boolean(original) && original !== url && linkDeLojaOficial(original) && !ehEncurtador(original);
+  }
 
   if (loja === "amazon") {
     const tag = tagValida(marca.amazon_tag);
