@@ -22,6 +22,28 @@ export async function POST(req: Request) {
   const db = getDbV4();
   const grupos = listarGrupos();
   const marcaPadrao = db.prepare("SELECT * FROM marcas ORDER BY criado_em ASC LIMIT 1").get() as Record<string, unknown>;
+  // Ofertas gravadas com encurtador de terceiro (is.gd/TinyURL): religa a partir
+  // da URL original para nao sobrepor o nosso curto em cima de um alheio.
+  let terceirosLimpos = 0;
+  const comTerceiro = db
+    .prepare("SELECT id, url_original FROM ofertas WHERE url_afiliado LIKE '%is.gd%' OR url_afiliado LIKE '%tinyurl%' OR url_afiliado LIKE '%bit.ly%'")
+    .all() as Array<{ id: string; url_original: string | null }>;
+  for (const t of comTerceiro) {
+    if (!t.url_original) continue;
+    try {
+      const marcaT = (marcaPadrao as Record<string, unknown>) || undefined;
+      if (!marcaT) break;
+      const conv = converterLinkAfiliado(t.url_original, marcaT as never);
+      const fim = await finalizarLinkAfiliado(conv, t.url_original);
+      if (fim.urlAfiliado && !/is\.gd|tinyurl|bit\.ly/i.test(fim.urlAfiliado)) {
+        db.prepare("UPDATE ofertas SET url_afiliado = ? WHERE id = ?").run(fim.urlAfiliado, t.id);
+        terceirosLimpos++;
+      }
+    } catch {
+      /* deixa como esta */
+    }
+  }
+
   const linhas = db
     .prepare("SELECT jid, oferta_id FROM grupo_esteira WHERE status = 'descartada' AND manual = 0")
     .all() as Array<{ jid: string; oferta_id: string }>;
@@ -85,5 +107,5 @@ export async function POST(req: Request) {
     }
   }
 
-  return NextResponse.json({ tentadas, reclassificadas, reconvertidas, religadas, religadasIds: religadasIds.slice(0, 30) });
+  return NextResponse.json({ terceiros_limpos: terceirosLimpos, tentadas, reclassificadas, reconvertidas, religadas, religadasIds: religadasIds.slice(0, 30) });
 }
