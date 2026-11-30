@@ -18,6 +18,7 @@ const ROTAS_PUBLICAS: Array<{ metodos: string[]; rota: RegExp }> = [
   { metodos: ["POST"], rota: /^\/api\/cupons\/[^/]+\/reportar\/?$/ },
   // diagnostico do caminho ML -> meli.la: protegido pelo proprio x-diag-secret
   { metodos: ["GET"], rota: /^\/api\/diag\/ml\/?$/ },
+  { metodos: ["GET"], rota: /^\/api\/diag\/ofertas\/?$/ },
 ];
 
 const METODOS_SEGUROS = new Set(["GET", "HEAD", "OPTIONS"]);

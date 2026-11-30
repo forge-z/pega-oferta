@@ -1,0 +1,47 @@
+import { NextResponse } from "next/server";
+import { getDbV4 } from "@/lib/db-v4";
+
+export const dynamic = "force-dynamic";
+
+/** Ultimas ofertas e o que cada grupo decidiu. Protegido pelo ML_AFFILIATE_SECRET. */
+export async function GET(req: Request) {
+  const segredo = process.env.ML_AFFILIATE_SECRET || "";
+  if (!segredo) return NextResponse.json({ erro: "segredo ausente" }, { status: 500 });
+  if (req.headers.get("x-diag-secret") !== segredo) return NextResponse.json({ erro: "nao autorizado" }, { status: 401 });
+
+  const db = getDbV4();
+  const ofertas = db
+    .prepare(
+      `SELECT id, titulo, loja, status, nichos, exemplo, fonte_id, url_afiliado, criado_em
+       FROM ofertas ORDER BY criado_em DESC LIMIT 15`
+    )
+    .all() as Array<Record<string, unknown>>;
+
+  let esteira: Array<Record<string, unknown>> = [];
+  try {
+    esteira = db
+      .prepare(
+        `SELECT x.oferta_id, g.nome AS grupo, x.status, x.motivo
+         FROM grupo_esteira x LEFT JOIN grupos_auto g ON g.jid = x.jid
+         ORDER BY x.atualizado_em DESC LIMIT 40`
+      )
+      .all() as Array<Record<string, unknown>>;
+  } catch {}
+
+  const busca = new URL(req.url).searchParams.get("q") || "";
+  const filtradas = busca
+    ? (db.prepare(`SELECT id, titulo, status, nichos, url_afiliado, criado_em FROM ofertas WHERE titulo LIKE ? OR url_original LIKE ? ORDER BY criado_em DESC LIMIT 10`).all(`%${busca}%`, `%${busca}%`) as Array<Record<string, unknown>>)
+    : [];
+
+  return NextResponse.json({
+    total_ofertas: (db.prepare("SELECT COUNT(*) c FROM ofertas").get() as { c: number }).c,
+    ultimas: ofertas.map((o) => ({
+      ...o,
+      titulo: String(o.titulo || "").slice(0, 55),
+      url_afiliado: String(o.url_afiliado || "").slice(0, 70),
+      meli_la: /meli\.la/i.test(String(o.url_afiliado || "")),
+    })),
+    esteira,
+    busca: busca ? filtradas : undefined,
+  });
+}
