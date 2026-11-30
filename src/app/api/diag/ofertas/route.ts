@@ -42,7 +42,23 @@ export async function GET(req: Request) {
       .all() as Array<Record<string, unknown>>;
   } catch {}
 
+  const mascara = (v: unknown) => {
+    const t = String(v || "");
+    if (!t) return "(vazio)";
+    return `${t.slice(0, 4)}...${t.length} chars`;
+  };
+  const marcasCfg = (db.prepare("SELECT id, nome, amazon_tag, mercadolivre_tag, shopee_id, aliexpress_id FROM marcas").all() as Array<Record<string, unknown>>).map(
+    (m) => ({
+      nome: String(m.nome || ""),
+      amazon_tag: String(m.amazon_tag || "(vazio)"),
+      mercadolivre_tag: String(m.mercadolivre_tag || "(vazio)"),
+      shopee_id: mascara(m.shopee_id),
+      aliexpress_id: mascara(m.aliexpress_id),
+    })
+  );
+
   return NextResponse.json({
+    marcas: marcasCfg,
     base_link_curto: (process.env.PEGA_LINK_CURTO_BASE || "(nao configurado)"),
     links_curtos: curtos.map((c) => ({ ...c, destino: String(c.destino || "").slice(0, 80) })),
     total_ofertas: (db.prepare("SELECT COUNT(*) c FROM ofertas").get() as { c: number }).c,
