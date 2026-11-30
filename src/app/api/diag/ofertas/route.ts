@@ -83,7 +83,23 @@ export async function GET(req: Request) {
     })
   );
 
+  let nichosContagem: Array<{ nichos: string; total: number; ultima: string }> = [];
+  let fontesStats: Array<Record<string, unknown>> = [];
+  try {
+    nichosContagem = db
+      .prepare("SELECT COALESCE(NULLIF(nichos, ''), '(vazio)') AS nichos, COUNT(*) AS total, MAX(criado_em) AS ultima FROM ofertas GROUP BY 1 ORDER BY total DESC")
+      .all() as Array<{ nichos: string; total: number; ultima: string }>;
+  } catch {}
+  try {
+    fontesStats = db
+      .prepare("SELECT nome, ativa, total_coletadas, ultima_coleta FROM fontes ORDER BY nome LIMIT 40")
+      .all() as Array<Record<string, unknown>>;
+  } catch {}
+
   return NextResponse.json({
+    nichos_contagem: nichosContagem,
+    fontes: fontesStats,
+    terceiros_liberados: (() => { try { const r = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'fontes_terceiros_liberadas'").get() as {valor:string}|undefined; return r?.valor ?? "(nao definido)"; } catch { return "(erro)"; } })(),
     marcas: marcasCfg,
     base_link_curto: (process.env.PEGA_LINK_CURTO_BASE || "(nao configurado)"),
     links_curtos: curtos.map((c) => ({ ...c, destino: String(c.destino || "").slice(0, 80) })),
