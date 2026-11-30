@@ -30,7 +30,21 @@ export async function GET(req: Request) {
       .all() as Array<Record<string, unknown>>;
   } catch {}
 
-  const busca = new URL(req.url).searchParams.get("q") || "";
+  const url = new URL(req.url);
+  const busca = url.searchParams.get("q") || "";
+  const ofertaId = url.searchParams.get("oferta") || "";
+  let esteiraDaOferta: Array<Record<string, unknown>> = [];
+  if (ofertaId) {
+    try {
+      esteiraDaOferta = db
+        .prepare(
+          `SELECT x.jid, g.nome AS grupo, g.nichos AS nichos_grupo, x.status, x.motivo, x.atualizado_em
+           FROM grupo_esteira x LEFT JOIN grupos_auto g ON g.jid = x.jid
+           WHERE x.oferta_id = ? ORDER BY x.atualizado_em DESC`
+        )
+        .all(ofertaId) as Array<Record<string, unknown>>;
+    } catch {}
+  }
   const filtradas = busca
     ? (db.prepare(`SELECT id, titulo, status, nichos, url_afiliado, criado_em FROM ofertas WHERE titulo LIKE ? OR url_original LIKE ? ORDER BY criado_em DESC LIMIT 10`).all(`%${busca}%`, `%${busca}%`) as Array<Record<string, unknown>>)
     : [];
@@ -71,5 +85,6 @@ export async function GET(req: Request) {
     })),
     esteira,
     busca: busca ? filtradas : undefined,
+    esteira_da_oferta: esteiraDaOferta,
   });
 }
