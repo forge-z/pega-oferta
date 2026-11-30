@@ -389,7 +389,9 @@ export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem): string | null {
     const daOferta = (o.nichos || "").split(",").filter(Boolean);
     if (!daOferta.some((n) => g.nichos.includes(n))) return "Fora do nicho do grupo";
   }
-  if (!(o.preco > 0) && !o.cupom) return "Sem preço";
+  // Oferta sem preco so atrapalha se o grupo filtra por faixa de preco.
+  // Link colado a mao raramente traz preco, e a mensagem sai sem esse bloco.
+  if (!(o.preco > 0) && !o.cupom && (g.preco_min > 0 || g.preco_max > 0)) return "Sem preço";
   const desconto = Number(o.desconto_pct) || 0;
   if (g.desconto_min > 0 && desconto < g.desconto_min) return `Desconto ${desconto}% (mínimo ${g.desconto_min}%)`;
   if (g.preco_min > 0 && o.preco < g.preco_min) return `Abaixo de R$ ${g.preco_min}`;

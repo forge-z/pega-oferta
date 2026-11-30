@@ -275,16 +275,72 @@ export function formatarMensagemOferta(
   return saida.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+/** Titulos que nao dizem nada: nome da loja ou ausencia de titulo. */
+function tituloGenerico(t: string): boolean {
+  const limpo = (t || "").trim().toLowerCase();
+  if (!limpo || limpo === "oferta sem titulo") return true;
+  return /^(mercado\s*li[vb]re|mercado\s*libre|amazon|shopee|aliexpress|produto)$/.test(limpo);
+}
+
+/**
+ * Titulo tirado da propria URL. O Mercado Livre serve uma pagina sem metadados
+ * para quem nao e navegador, mas o endereco do produto carrega o nome:
+ * /sylvanian-families-conjunto-sala-de-estar.../p/MLB19731737
+ */
+export function tituloDoSlug(url: string): string {
+  try {
+    const u = new URL(url);
+    const pedacos = u.pathname
+      .split("/")
+      .filter((p) => /[a-z]{3,}/i.test(p) && !/^(dp|p|produto|social|itens?|MLB-?\d+|[a-z]\d[a-z0-9]{8,})$/i.test(p));
+    const maior = pedacos.sort((a, b) => b.length - a.length)[0] || "";
+    const limpo = maior
+      .replace(/[-_]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (limpo.length < 8) return "";
+    const palavras = limpo
+    .split(" ")
+    .filter((w) => !/\d{3,}/.test(w) && !/^[a-z]{1,3}\d/i.test(w) && w.length > 1);
+  if (palavras.join(" ").length < 8) return "";
+  return palavras
+      .map((w, i) =>
+        i > 0 && /^(de|da|do|das|dos|e|com|para|em|a|o)$/i.test(w)
+          ? w.toLowerCase()
+          : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()
+      )
+      .join(" ");
+  } catch {
+    return "";
+  }
+}
+
 export async function parsearTextoOferta(
   textoBruto: string,
   marca: Marca
 ): Promise<OfertaParseada> {
   const { encontrada: urlEncontrada, expandida: urlExpandida } = await urlDaLojaNaMensagem(textoBruto);
-  const meta = urlExpandida ? await extrairMetadadosUrl(urlExpandida) : { imagemUrl: "", tituloPagina: "" };
-  const { preco, precoAntigo, descontoPct } = extrairPrecos(textoBruto);
+  const meta = urlExpandida
+    ? await extrairMetadadosUrl(urlExpandida)
+    : { imagemUrl: "", tituloPagina: "", precoAtual: 0, precoAntigo: 0 };
+  let { preco, precoAntigo, descontoPct } = extrairPrecos(textoBruto);
+  // Link pelado nao traz preco no texto; as vezes a pagina entrega o metadado.
+  if (!(preco > 0) && meta.precoAtual > 0) {
+    preco = meta.precoAtual;
+    if (meta.precoAntigo > preco) {
+      precoAntigo = meta.precoAntigo;
+      descontoPct = Math.round((1 - preco / meta.precoAntigo) * 100);
+    }
+  }
   const cupom = extrairCupom(textoBruto);
   const tituloExtraido = extrairTitulo(textoBruto);
-  const titulo = tituloExtraido === "Oferta sem titulo" && meta.tituloPagina ? meta.tituloPagina.slice(0, 140) : tituloExtraido;
+  const titulo = (() => {
+    if (!tituloGenerico(tituloExtraido)) return tituloExtraido;
+    if (meta.tituloPagina && !tituloGenerico(meta.tituloPagina)) return meta.tituloPagina.slice(0, 140);
+    const doSlug = tituloDoSlug(urlExpandida || urlEncontrada || "");
+    if (doSlug) return doSlug.slice(0, 140);
+    return tituloExtraido;
+  })();
 
   const conv = urlExpandida
     ? await finalizarLinkAfiliado(converterLinkAfiliado(urlExpandida, marca), urlExpandida)
