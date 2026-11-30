@@ -9,8 +9,9 @@ services:
     environment:
       - PORT=3000
       - WHATSAPP_URL=http://127.0.0.1:4320
-      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://ofertas.festaz.com.br}
-      - PEGA_HOSTS_PERMITIDOS=${PEGA_HOSTS_PERMITIDOS:-ofertas.festaz.com.br,100.122.165.37,127.0.0.1,localhost}
+      - NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL:-https://ofertas.forgez.me}
+      - SERVICE_FQDN_PEGAOFERTA_3000=${SERVICE_FQDN_PEGAOFERTA_3000:-}
+      - PEGA_HOSTS_PERMITIDOS=${PEGA_HOSTS_PERMITIDOS:-ofertas.forgez.me,100.122.165.37,127.0.0.1,localhost}
     restart: unless-stopped
 
 volumes:
