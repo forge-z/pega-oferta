@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDbV4 } from "@/lib/db-v4";
+import { cabecalhosWhatsapp } from "@/lib/segredo-interno";
 import { motivoBloqueioLink } from "@/lib/disparador";
 import { conferirSegredoDiag } from "@/lib/segredo-interno";
 
@@ -101,7 +102,7 @@ export async function GET(req: Request) {
     const waUrl = (process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 6000);
-    const r = await fetch(`${waUrl}/status`, { signal: ctrl.signal });
+    const r = await fetch(`${waUrl}/status`, { signal: ctrl.signal, headers: cabecalhosWhatsapp() });
     clearTimeout(t);
     whatsapp = { http: r.status, ...((await r.json()) as Record<string, unknown>) };
   } catch (e) {
