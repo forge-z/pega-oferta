@@ -49,6 +49,7 @@ export async function enviarWhatsApp(p: {
         method: "POST",
         headers: { Authorization: `Bearer ${ow.chave}`, "Content-Type": "application/json" },
         body: JSON.stringify(corpo),
+        signal: AbortSignal.timeout(45_000),
       });
       const txt = await res.text();
       let d: { messageId?: string; message?: string } = {};
@@ -84,6 +85,7 @@ export async function enviarWhatsApp(p: {
       method: "POST",
       headers: { "Content-Type": "application/json", ...cabecalhosWhatsapp(p.token) },
       body: JSON.stringify({ destino: p.destino, texto: p.texto, imagem_url: p.imagemUrl || undefined }),
+      signal: AbortSignal.timeout(45_000),
     });
     const d = (await res.json().catch(() => ({}))) as { ok?: boolean; erro?: string };
     const ok = Boolean(res.ok && d.ok);

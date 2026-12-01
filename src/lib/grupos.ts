@@ -661,12 +661,17 @@ export async function enviarDoGrupo(
   return { enviadas, detalhe };
 }
 
-let rodadaEmAndamento = false;
+let rodadaIniciadaEm = 0;
 
 /** Roda sozinho no servidor: tria todos os grupos e manda nos automaticos quando der a hora de cada um. */
 export async function rodadaDeEnvios(): Promise<{ postadas: number; notas: string[] }> {
-  if (rodadaEmAndamento) return { postadas: 0, notas: [] };
-  rodadaEmAndamento = true;
+  // Trava com prazo: uma rodada que pendura (fetch sem resposta) nao pode congelar
+  // a fila para sempre. Passados RODADA_MAX_MS, a proxima assume.
+  const RODADA_MAX_MS = 4 * 60_000;
+  if (rodadaIniciadaEm && Date.now() - rodadaIniciadaEm < RODADA_MAX_MS) {
+    return { postadas: 0, notas: ["rodada anterior em andamento"] };
+  }
+  rodadaIniciadaEm = Date.now();
   let postadas = 0;
   const notas: string[] = [];
   try {
@@ -680,7 +685,7 @@ export async function rodadaDeEnvios(): Promise<{ postadas: number; notas: strin
       if (r.enviadas || r.detalhe) notas.push(`${g.nome || "grupo"}: ${r.enviadas}${r.enviadas ? "" : ` (${r.detalhe})`}`);
     }
   } finally {
-    rodadaEmAndamento = false;
+    rodadaIniciadaEm = 0;
   }
   return { postadas, notas };
 }
