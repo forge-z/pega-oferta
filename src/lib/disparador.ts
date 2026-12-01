@@ -346,7 +346,13 @@ export async function dispararOferta(
 function checarTravas(ofertaId: string, mensagem: string): ResultadoDisparo | null {
   const db = getDb();
   const cfg = getConfigOperacao();
-  const bloquear = (destino: string, detalhe: string): ResultadoDisparo => {
+  /**
+   * registrar=false para bloqueio previsivel (janela de horario): a fila tenta a
+   * cada ~5 min e gravar linha a cada tentativa enchia a tabela envios de ruido
+   * (mais de 600 linhas numa noite) e sujava a contagem de envios do dia.
+   */
+  const bloquear = (destino: string, detalhe: string, registrar = true): ResultadoDisparo => {
+    if (!registrar) return { ok: false, status: "bloqueado", detalhe, mensagem, enviosCriados: 0 };
     db.prepare(
       "INSERT INTO envios (id, oferta_id, conexao_id, canal, destino, status, detalhe, mensagem, criado_em) VALUES (?, ?, NULL, 'sistema', ?, 'bloqueado', ?, ?, ?)"
     ).run(gerarId("env"), ofertaId, destino, detalhe, mensagem, new Date().toISOString());
@@ -356,7 +362,7 @@ function checarTravas(ofertaId: string, mensagem: string): ResultadoDisparo | nu
     return bloquear("limite", `Limite diario de ${cfg.limite_diario} envios atingido.`);
   }
   if (!dentroDaJanela(cfg.horario_inicio, cfg.horario_fim)) {
-    return bloquear("horario", `Fora da janela de envio (${cfg.horario_inicio}–${cfg.horario_fim}).`);
+    return bloquear("horario", `Fora da janela de envio (${cfg.horario_inicio}–${cfg.horario_fim}).`, false);
   }
   return null;
 }
