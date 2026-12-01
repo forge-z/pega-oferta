@@ -104,6 +104,19 @@ async function enviarBaileys(p: {
  * (Foi o que travou a fila por uma hora: OpenWA inalcancavel do container,
  * Baileys conectado, e o adaptador morria no primeiro.)
  */
+/**
+ * Disjuntor do OpenWA. Enquanto o servico estiver inalcancavel do container, cada
+ * oferta gastava 1 tentativa (e uma linha de erro) antes de cair no Baileys. Uma
+ * falha de conexao tira o OpenWA da rotacao por 10 min e o envio vai direto ao
+ * Baileys; o primeiro envio depois do prazo testa de novo.
+ */
+let openwaQuarentenaAte = 0;
+const OPENWA_QUARENTENA_MS = 10 * 60_000;
+
+export function openwaEmQuarentena(): boolean {
+  return Date.now() < openwaQuarentenaAte;
+}
+
 export async function enviarWhatsApp(p: {
   destino: string;
   texto: string;
@@ -113,9 +126,13 @@ export async function enviarWhatsApp(p: {
   token?: string | null;
 }): Promise<EnvioZap> {
   const ow = openwaConf();
-  if (ow && !p.endpoint) {
+  if (ow && !p.endpoint && !openwaEmQuarentena()) {
     const viaOpenwa = await enviarOpenWA(ow, p);
     if (viaOpenwa.ok) return viaOpenwa;
+    // Falha de rede/servico: nao insiste nas proximas ofertas por 10 min.
+    if (/inacessivel|ECONN|ENOTFOUND|UND_ERR|aborted/i.test(`${viaOpenwa.erro} ${viaOpenwa.detalhe}`)) {
+      openwaQuarentenaAte = Date.now() + OPENWA_QUARENTENA_MS;
+    }
     const viaBaileys = await enviarBaileys(p);
     if (viaBaileys.ok) {
       return { ...viaBaileys, detalhe: `${viaBaileys.detalhe} (OpenWA falhou: ${viaOpenwa.erro})` };

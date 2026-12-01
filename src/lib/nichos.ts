@@ -61,6 +61,7 @@ export const NICHOS: Nicho[] = [
     id: "casa",
     nome: "Casa & Cozinha",
     palavras: [
+      "forminha", "xicara", "pires", "louca", "papai noel", "natal",
       "lava loucas", "lava-loucas", "lavaloucas", "nebulizador", "papel de parede", "papel parede",
       "airfryer", "air fryer", "fritadeira", "cafeteira", "liquidificador", "batedeira", "panela", "frigideira",
       "micro-ondas", "microondas", "geladeira", "refrigerador", "cervejeira", "freezer", "adega", "chopeira", "frigobar", "fogao", "cooktop", "forno", "aspirador",
@@ -84,6 +85,7 @@ export const NICHOS: Nicho[] = [
     id: "beleza",
     nome: "Beleza & Cuidados",
     palavras: [
+      "oleo de banho", "dove",
       "gillette", "lanolina", "massageador", "aparelho de barbear", "wella",
       "perfume", "eau de", "colonia", "maquiagem", "batom", "base liquida", "rimel", "mascara de cilios",
       "shampoo", "condicionador", "creme", "hidratante", "protetor solar", "skin care", "serum", "secador",
@@ -171,6 +173,8 @@ export const NICHOS: Nicho[] = [
     id: "mercado",
     nome: "Mercado & Bebidas",
     palavras: [
+      "jack daniel", "cerveja", "vinho", "gin", "vodka", "espumante", "licor", "whisky", "bebida",
+      "whisky", "bebida", "bebidas",
       "gatorade", "isotonico", "isotônico", "ketchup", "maionese",
       "biscoito", "bolacha", "cafe!", "capsula", "chocolate", "cerveja", "vinho", "vodka", "whisky", "gin!",
       "refrigerante", "leite", "arroz", "feijao", "azeite", "acucar", "sabao", "lava roupas", "detergente",
