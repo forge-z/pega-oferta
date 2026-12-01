@@ -9,6 +9,7 @@ import {
 import { formatarMensagemOferta } from "./parser";
 import { detectarLoja, linkComTagDoUsuario, linkDeLojaOficial } from "./afiliado";
 import { credenciaisShopee } from "./shopee-api";
+import { enviarWhatsApp } from "./zap";
 import { cabecalhosWhatsapp } from "./segredo-interno";
 
 export interface ResultadoDisparo {
@@ -150,22 +151,17 @@ async function enviarParaConexao(
     }
 
     if (conexao.tipo === "whatsapp_baileys") {
-      const base = (conexao.endpoint || process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
       if (!conexao.destino) {
         return { ok: false, detalhe: "Informe o JID do grupo ou numero destino." };
       }
-      const res = await fetch(`${base}/enviar`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...cabecalhosWhatsapp(conexao.token),
-        },
-        body: JSON.stringify({ destino: conexao.destino, texto: mensagem, imagem_url: imagemUrl }),
+      const env = await enviarWhatsApp({
+        destino: conexao.destino,
+        texto: mensagem,
+        imagemUrl,
+        endpoint: conexao.endpoint || null,
+        token: conexao.token || null,
       });
-      if (!res.ok) {
-        return { ok: false, detalhe: `Servico Baileys retornou HTTP ${res.status}.` };
-      }
-      return { ok: true, detalhe: "Enviado via WhatsApp QR (Baileys)." };
+      return { ok: env.ok, detalhe: env.detalhe };
     }
 
     if (conexao.tipo === "webhook") {
@@ -420,27 +416,22 @@ export async function dispararOfertaEmGrupos(
     }
     enviosGrupoRecentes.set(chave, agora);
     try {
-      const res = await fetch(`${WA_URL}/enviar`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...cabecalhosWhatsapp() },
-        body: JSON.stringify({
-          destino,
-          texto: mensagem,
-          ...(opcoes.instancia ? { instancia: opcoes.instancia } : {}),
-          ...(oferta.imagem_url ? { imagem_url: oferta.imagem_url } : {}),
-        }),
+      const env = await enviarWhatsApp({
+        destino,
+        texto: mensagem,
+        imagemUrl: oferta.imagem_url ?? null,
       });
-      const d = (await res.json().catch(() => ({}))) as { ok?: boolean; erro?: string };
-      const ok = Boolean(res.ok && d.ok);
-      resultados.push({ destino, ok, erro: d.erro });
+      const ok = env.ok;
+      resultados.push({ destino, ok, erro: env.erro });
       db.prepare(
-        "INSERT INTO envios (id, oferta_id, conexao_id, canal, destino, status, detalhe, mensagem, criado_em) VALUES (?, ?, NULL, 'whatsapp_baileys', ?, ?, ?, ?, ?)"
+        "INSERT INTO envios (id, oferta_id, conexao_id, canal, destino, status, detalhe, mensagem, criado_em) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)"
       ).run(
         gerarId("env"),
         oferta.id,
+        env.canal,
         destino,
         ok ? "enviado" : "erro",
-        ok ? "Enviado direto para grupo via WhatsApp QR." : d.erro || "Falha no envio.",
+        env.detalhe,
         mensagem,
         new Date().toISOString()
       );

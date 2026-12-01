@@ -1,0 +1,102 @@
+import { cabecalhosWhatsapp } from "./segredo-interno";
+
+/**
+ * Canal de envio do WhatsApp. O app tem dois caminhos:
+ *
+ * - **OpenWA** (preferido quando configurado): servico externo, sessao ja
+ *   pareada, API REST propria. Basta OPENWA_URL, OPENWA_API_KEY e
+ *   OPENWA_SESSION no ambiente.
+ * - **Baileys interno**: o servico em WHATSAPP_URL, que depende de pareamento
+ *   por QR dentro do proprio app.
+ *
+ * O adaptador existe para que a esteira nao saiba de qual motor se trata: o
+ * disparador pede um envio e recebe ok/erro, igual nos dois casos.
+ */
+export interface EnvioZap {
+  ok: boolean;
+  erro?: string;
+  canal: "openwa" | "whatsapp_baileys";
+  detalhe: string;
+}
+
+export function openwaConf() {
+  const url = (process.env.OPENWA_URL || "").replace(/\/+$/, "");
+  const chave = process.env.OPENWA_API_KEY || "";
+  const sessao = process.env.OPENWA_SESSION || "";
+  return url && chave && sessao ? { url, chave, sessao } : null;
+}
+
+export function openwaConfigurado() {
+  return openwaConf() !== null;
+}
+
+export async function enviarWhatsApp(p: {
+  destino: string;
+  texto: string;
+  imagemUrl?: string | null;
+  /** Endpoint/token da conexao cadastrada; sem eles usa o ambiente. */
+  endpoint?: string | null;
+  token?: string | null;
+}): Promise<EnvioZap> {
+  const ow = openwaConf();
+  if (ow && !p.endpoint) {
+    const rota = p.imagemUrl ? "send-image" : "send-text";
+    const corpo = p.imagemUrl
+      ? { chatId: p.destino, url: p.imagemUrl, caption: p.texto }
+      : { chatId: p.destino, text: p.texto, linkPreview: true };
+    try {
+      const res = await fetch(`${ow.url}/api/sessions/${ow.sessao}/messages/${rota}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${ow.chave}`, "Content-Type": "application/json" },
+        body: JSON.stringify(corpo),
+      });
+      const txt = await res.text();
+      let d: { messageId?: string; message?: string } = {};
+      try {
+        d = JSON.parse(txt) as typeof d;
+      } catch {
+        /* resposta nao-JSON: o status ja diz o suficiente */
+      }
+      if (!res.ok || !d.messageId) {
+        return {
+          ok: false,
+          canal: "openwa",
+          erro: d.message || `OpenWA retornou HTTP ${res.status}.`,
+          detalhe: `OpenWA HTTP ${res.status}: ${(d.message || txt).slice(0, 120)}`,
+        };
+      }
+      return { ok: true, canal: "openwa", detalhe: "Enviado via OpenWA." };
+    } catch (e) {
+      return {
+        ok: false,
+        canal: "openwa",
+        erro: String(e).slice(0, 120),
+        detalhe: `OpenWA inacessivel: ${String(e).slice(0, 120)}`,
+      };
+    }
+  }
+
+  const base = (p.endpoint || process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
+  try {
+    const res = await fetch(`${base}/enviar`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...cabecalhosWhatsapp(p.token) },
+      body: JSON.stringify({ destino: p.destino, texto: p.texto, imagem_url: p.imagemUrl || undefined }),
+    });
+    const d = (await res.json().catch(() => ({}))) as { ok?: boolean; erro?: string };
+    const ok = Boolean(res.ok && d.ok);
+    return {
+      ok,
+      canal: "whatsapp_baileys",
+      erro: ok ? undefined : d.erro || `Servico Baileys retornou HTTP ${res.status}.`,
+      detalhe: ok ? "Enviado via WhatsApp QR (Baileys)." : d.erro || `Falha no envio (HTTP ${res.status}).`,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      canal: "whatsapp_baileys",
+      erro: String(e).slice(0, 120),
+      detalhe: `Servico Baileys inacessivel: ${String(e).slice(0, 120)}`,
+    };
+  }
+}

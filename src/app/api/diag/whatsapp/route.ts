@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { conferirSegredoDiag } from "@/lib/segredo-interno";
 import { cabecalhosWhatsapp } from "@/lib/segredo-interno";
+import { enviarWhatsApp, openwaConfigurado, openwaConf } from "@/lib/zap";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +38,25 @@ async function chamar(acao: string, metodo: "GET" | "POST") {
   }
 }
 
+/** Prova o caminho de envio de verdade (usa o mesmo adaptador do disparo). */
+async function teste(url: URL) {
+  const destino = url.searchParams.get("destino") || "554792441061@c.us";
+  const texto = url.searchParams.get("texto") || "teste interno do canal de envio (ignore)";
+  const env = await enviarWhatsApp({ destino, texto });
+  return {
+    openwa_configurado: openwaConfigurado(),
+    openwa_sessao: openwaConf()?.sessao ?? null,
+    destino,
+    ...env,
+  };
+}
+
 export async function GET(req: Request) {
   const auth = conferirSegredoDiag(req.headers);
   if (!auth.ok) return NextResponse.json({ erro: auth.erro }, { status: auth.status });
-  const acao = new URL(req.url).searchParams.get("acao") || "status";
+  const url = new URL(req.url);
+  const acao = url.searchParams.get("acao") || "status";
+  if (acao === "teste") return NextResponse.json(await teste(url));
   const r = await chamar(acao, "GET");
   return NextResponse.json(r);
 }
