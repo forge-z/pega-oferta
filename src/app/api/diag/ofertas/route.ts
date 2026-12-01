@@ -33,6 +33,18 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const busca = url.searchParams.get("q") || "";
   const ofertaId = url.searchParams.get("oferta") || "";
+  const semNicho = url.searchParams.get("sem_nicho") === "1";
+  let semNichoLista: Array<Record<string, unknown>> = [];
+  if (semNicho) {
+    try {
+      semNichoLista = db
+        .prepare(
+          `SELECT id, titulo, loja, preco, criado_em FROM ofertas
+           WHERE nichos IS NULL OR nichos = '' ORDER BY criado_em DESC LIMIT 60`
+        )
+        .all() as Array<Record<string, unknown>>;
+    } catch {}
+  }
   let esteiraDaOferta: Array<Record<string, unknown>> = [];
   if (ofertaId) {
     try {
@@ -97,6 +109,7 @@ export async function GET(req: Request) {
   } catch {}
 
   return NextResponse.json({
+    sem_nicho: semNichoLista,
     nichos_contagem: nichosContagem,
     fontes: fontesStats,
     terceiros_liberados: (() => { try { const r = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'fontes_terceiros_liberadas'").get() as {valor:string}|undefined; return r?.valor ?? "(nao definido)"; } catch { return "(erro)"; } })(),
