@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { conferirSegredoDiag } from "@/lib/segredo-interno";
 import { executarCicloAutomacao } from "@/lib/automacao";
 import { getConfigAutomacao, getDbV4, type AutomacaoLog } from "@/lib/db-v4";
-import { listarGrupos, resumoDosGrupos, rodadaDeEnvios } from "@/lib/grupos";
+import { listarGrupos, resumoDosGrupos, rodadaDeEnvios, enviarDoGrupo } from "@/lib/grupos";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +46,18 @@ export async function POST(req: Request) {
   if (!auth.ok) return NextResponse.json({ erro: auth.erro }, { status: auth.status });
   const url = new URL(req.url);
   if (url.searchParams.get("acao") === "envios") {
+    // forcar=1 ignora o ritmo do grupo e chama o envio direto, devolvendo o motivo real.
+    if (url.searchParams.get("forcar") === "1") {
+      const alvos = url.searchParams.get("jid")
+        ? listarGrupos().filter((g) => g.jid === url.searchParams.get("jid"))
+        : listarGrupos();
+      const saida: Array<Record<string, unknown>> = [];
+      for (const g of alvos) {
+        const r = await enviarDoGrupo(g.jid);
+        saida.push({ jid: g.jid, nome: g.nome, ativo: g.ativo, modo: g.modo, ...r });
+      }
+      return NextResponse.json({ ok: true, forcado: true, grupos: saida });
+    }
     const r = await rodadaDeEnvios();
     return NextResponse.json({ ok: true, ...r });
   }
