@@ -74,6 +74,7 @@ export const NICHOS: Nicho[] = [
       "campainha", "interfone", "fechadura", "guarda-roupa", "guarda roupa", "closet", "armario", "estante",
       "rack", "escrivaninha", "buffet", "sofa-cama",
       "degrau", "degraus", "step dots", "pingadeira", "torneira",
+      "omo", "lava-roupas", "lava roupas", "mop", "balde", "sabao em po", "amaciante",
     ],
     fontes: [
       promobit("eletrodomesticos", "Eletrodomésticos"),
@@ -87,7 +88,7 @@ export const NICHOS: Nicho[] = [
     id: "beleza",
     nome: "Beleza & Cuidados",
     palavras: [
-      "oleo de banho", "dove",
+      "oleo de banho", "dove", "lip glitter", "glitter",
       "gillette", "lanolina", "massageador", "aparelho de barbear", "wella",
       "perfume", "eau de", "colonia", "maquiagem", "batom", "base liquida", "rimel", "mascara de cilios",
       "shampoo", "condicionador", "creme", "hidratante", "protetor solar", "skin care", "serum", "secador",

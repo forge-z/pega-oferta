@@ -75,3 +75,9 @@ test("condicionador de cabelo continua beleza", () => {
 test("degrau entra como casa", () => {
   assert.ok(nichos("Degrau Step Dots, Clingo").includes("casa"));
 });
+
+test("vocabulario do plantao: limpeza e maquiagem", () => {
+  assert.ok(nichos("Omo Lava-roupas Liquido Ultra Power Frasco 1,8l").includes("casa"));
+  assert.ok(nichos("Flash Limp - Mop Giratorio Fit, Balde 8 litros - MOP5010").includes("casa"));
+  assert.ok(nichos("Lip Glitter Sabrina Sato Hello Kitty Chiclete 4ml").includes("beleza"));
+});
