@@ -61,3 +61,17 @@ test("cervejeira e freezer entram em casa (rodada 2 do plantao)", () => {
   assert.deepEqual(classificarNichos("[Regional] Fischer Cervejeira Infinity Multi Frost Free 92l Preto 127v"), ["casa"]);
   assert.deepEqual(classificarNichos("Freezer Vertical Consul 159 Litros - Cvu18mb"), ["casa"]);
 });
+
+test("condicionador de ar split entra como casa, nao como beleza", () => {
+  const n = nichos("Condicionador de ar split Zen Inverter Top ZICST12F-02");
+  assert.ok(n.includes("casa"));
+  assert.ok(!n.includes("beleza"));
+});
+
+test("condicionador de cabelo continua beleza", () => {
+  assert.ok(nichos("Condicionador Wella Invigo 250ml").includes("beleza"));
+});
+
+test("degrau entra como casa", () => {
+  assert.ok(nichos("Degrau Step Dots, Clingo").includes("casa"));
+});

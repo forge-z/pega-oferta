@@ -66,13 +66,14 @@ export const NICHOS: Nicho[] = [
       "lava loucas", "lava-loucas", "lavaloucas", "nebulizador", "papel de parede", "papel parede",
       "airfryer", "air fryer", "fritadeira", "cafeteira", "liquidificador", "batedeira", "panela", "frigideira",
       "micro-ondas", "microondas", "geladeira", "refrigerador", "cervejeira", "freezer", "adega", "chopeira", "frigobar", "fogao", "cooktop", "forno", "aspirador",
-      "robo aspirador", "ventilador", "ar condicionado", "ar-condicionado", "maquina de lavar", "lava e seca",
+      "robo aspirador", "ventilador", "ar condicionado", "ar-condicionado", "condicionador de ar", "split", "maquina de lavar", "lava e seca",
       "lava-louca", "jogo de cama", "lencol", "toalha", "travesseiro", "edredom", "colchao", "sofa", "cadeira",
       "mesa!", "tapete", "cortina", "luminaria", "faqueiro", "talheres", "pote", "garrafa termica", "chaleira",
       "sanduicheira", "mixer", "purificador", "ferro de passar",
       "manta", "climatizador", "cuba", "pia!", "xicara", "xícara", "maquina de costura", "costura",
       "campainha", "interfone", "fechadura", "guarda-roupa", "guarda roupa", "closet", "armario", "estante",
       "rack", "escrivaninha", "buffet", "sofa-cama",
+      "degrau", "degraus", "step dots", "pingadeira", "torneira",
     ],
     fontes: [
       promobit("eletrodomesticos", "Eletrodomésticos"),
@@ -313,9 +314,19 @@ const PADROES = NICHOS.map((n) => ({
 }));
 
 /** Descobre os nichos de uma oferta pelo titulo (pode ser mais de um). */
+/**
+ * Titulos em que uma palavra de um nicho aparece com outro sentido.
+ * "Condicionador de ar" nao e condicionador de cabelo: sem isso o ar-condicionado
+ * entrava tambem como beleza.
+ */
+const EXCECOES: Array<{ quando: RegExp; remove: string }> = [
+  { quando: /condicionador de ar|ar condicionado|ar-condicionado|split|inverter/, remove: "beleza" },
+];
+
 export function classificarNichos(titulo: string): string[] {
   const t = normalizar(titulo);
-  return PADROES.filter((p) => p.testes.some((re) => re.test(t))).map((p) => p.id);
+  const achados = PADROES.filter((p) => p.testes.some((re) => re.test(t))).map((p) => p.id);
+  return achados.filter((id) => !EXCECOES.some((e) => e.remove === id && e.quando.test(t)));
 }
 
 export function lerListaNichos(valor: string | null | undefined): string[] {
