@@ -67,11 +67,13 @@ export async function enviarWhatsApp(p: {
       }
       return { ok: true, canal: "openwa", detalhe: "Enviado via OpenWA." };
     } catch (e) {
+      const causa = (e as { cause?: { message?: string; code?: string } }).cause;
+      const motivo = causa?.code || causa?.message || String(e).slice(0, 120);
       return {
         ok: false,
         canal: "openwa",
-        erro: String(e).slice(0, 120),
-        detalhe: `OpenWA inacessivel: ${String(e).slice(0, 120)}`,
+        erro: motivo,
+        detalhe: `OpenWA inacessivel (${ow.url}): ${motivo}`,
       };
     }
   }

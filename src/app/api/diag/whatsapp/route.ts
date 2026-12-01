@@ -38,6 +38,35 @@ async function chamar(acao: string, metodo: "GET" | "POST") {
   }
 }
 
+/** Testa candidatos de endereco interno do OpenWA (a rede do app). */
+async function probe(url: URL) {
+  const alvos =
+    url.searchParams.get("urls")?.split(",") ||
+    [
+      "http://openwa:3000",
+      "http://openwa:3001",
+      "http://openwa:8000",
+      "http://openwa:8080",
+      "http://openwa:4320",
+      "http://100.122.165.37:3000",
+      "https://openwa.forgez.me",
+    ];
+  const saida: Array<{ alvo: string; status: number | string; causa?: string }> = [];
+  for (const alvo of alvos) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 5000);
+      const r = await fetch(`${alvo.replace(/\/+$/, "")}/api/health`, { signal: ctrl.signal });
+      clearTimeout(t);
+      saida.push({ alvo, status: r.status });
+    } catch (e) {
+      const causa = (e as { cause?: { message?: string; code?: string } }).cause;
+      saida.push({ alvo, status: "erro", causa: causa?.code || causa?.message || String(e).slice(0, 80) });
+    }
+  }
+  return { alvos: saida };
+}
+
 /** Prova o caminho de envio de verdade (usa o mesmo adaptador do disparo). */
 async function teste(url: URL) {
   const destino = url.searchParams.get("destino") || "554792441061@c.us";
@@ -56,6 +85,7 @@ export async function GET(req: Request) {
   if (!auth.ok) return NextResponse.json({ erro: auth.erro }, { status: auth.status });
   const url = new URL(req.url);
   const acao = url.searchParams.get("acao") || "status";
+  if (acao === "probe") return NextResponse.json(await probe(url));
   if (acao === "teste") return NextResponse.json(await teste(url));
   const r = await chamar(acao, "GET");
   return NextResponse.json(r);
