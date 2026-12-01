@@ -404,12 +404,18 @@ const NOME_LOJA: Record<string, string> = {
 const TITULO_SEM_PRODUTO =
   /^(novo|amazon liberou|\d+\s*%\s*off|cupons?\b|cyber monday|black friday|oferta do dia|promo[cç][aã]o|oferta sem titulo|confira|aproveite)\b/i;
 
+/** Titulo que e SO o nome da loja: nao descreve produto nenhum. */
+const TITULO_SO_LOJA =
+  /^(mercado\s*li[vb]re|amazon|shopee|magalu|magazine luiza|netshoes|aliexpress|americanas|casas bahia)\b[\s!.]*$/i;
+
 export function tituloSemProduto(titulo: string | null | undefined): boolean {
   const t = String(titulo || "").trim();
   if (!t) return true;
+  if (TITULO_SO_LOJA.test(t)) return true;
   if (TITULO_SEM_PRODUTO.test(t)) return true;
   // Titulo curto sem nenhuma palavra de produto tambem nao serve.
-  return t.length < 12 && !/\d/.test(t);
+  // Titulo curto NAO e sinal de nada: "Voce troca?" e um livro real.
+  return false;
 }
 
 export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem): string | null {
