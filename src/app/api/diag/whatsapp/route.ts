@@ -38,6 +38,29 @@ async function chamar(acao: string, metodo: "GET" | "POST") {
   }
 }
 
+/** Resolve o nome e tenta conectar, com prazo maior: separa DNS de firewall. */
+async function dns(url: URL) {
+  const nome = url.searchParams.get("nome") || "openwa.forgez.me";
+  const saida: Record<string, unknown> = { nome };
+  try {
+    const dnsMod = await import("node:dns/promises");
+    saida.enderecos = (await dnsMod.lookup(nome, { all: true })).map((a) => `${a.address}/${a.family}`);
+  } catch (e) {
+    saida.erro_dns = String(e).slice(0, 120);
+  }
+  for (const alvo of [`https://${nome}`, `http://${nome}`]) {
+    const t0 = Date.now();
+    try {
+      const r = await fetch(`${alvo}/api/health`, { signal: AbortSignal.timeout(30_000) });
+      saida[alvo] = `HTTP ${r.status} em ${Date.now() - t0}ms`;
+    } catch (e) {
+      const c = (e as { cause?: { code?: string; message?: string } }).cause;
+      saida[alvo] = `falhou em ${Date.now() - t0}ms: ${c?.code || c?.message || String(e).slice(0, 80)}`;
+    }
+  }
+  return saida;
+}
+
 /** Testa candidatos de endereco interno do OpenWA (a rede do app). */
 async function probe(url: URL) {
   const alvos =
@@ -85,6 +108,7 @@ export async function GET(req: Request) {
   if (!auth.ok) return NextResponse.json({ erro: auth.erro }, { status: auth.status });
   const url = new URL(req.url);
   const acao = url.searchParams.get("acao") || "status";
+  if (acao === "dns") return NextResponse.json(await dns(url));
   if (acao === "probe") return NextResponse.json(await probe(url));
   if (acao === "teste") return NextResponse.json(await teste(url));
   const r = await chamar(acao, "GET");
