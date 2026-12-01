@@ -61,6 +61,7 @@ export const NICHOS: Nicho[] = [
     id: "casa",
     nome: "Casa & Cozinha",
     palavras: [
+      "lava loucas", "lava-loucas", "lavaloucas", "nebulizador", "papel de parede", "papel parede",
       "airfryer", "air fryer", "fritadeira", "cafeteira", "liquidificador", "batedeira", "panela", "frigideira",
       "micro-ondas", "microondas", "geladeira", "refrigerador", "cervejeira", "freezer", "adega", "chopeira", "frigobar", "fogao", "cooktop", "forno", "aspirador",
       "robo aspirador", "ventilador", "ar condicionado", "ar-condicionado", "maquina de lavar", "lava e seca",
@@ -122,6 +123,7 @@ export const NICHOS: Nicho[] = [
     id: "bebes",
     nome: "Bebês & Crianças",
     palavras: [
+      "escavadeira", "brinquedo", "brinquedos", "toy story", "shimmer",
       // "bebe!" inteira: prefixo pegava "bebedouro"/"bebedor" (bebes vira bebe pela reducao)
       "bebe!", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "reborn", "buba", "nuk!", "mictorio", "mictório", "garrafinha", "cadeira para auto", "cadeira auto", "bebe conforto", "lencos umedecidos", "lenco umedecido", "fraldas", "chupetas", "mamadeiras", "macacoes", "toalhas umedecidas", "carrinhos de bebe", "crianca", "brinquedo", "lego", "boneca", "barbie",
       "hot wheels", "carrinho de bebe", "mamadeira", "chupeta", "lenco umedecido", "berco", "cadeirinha",
