@@ -56,3 +56,8 @@ test("campainha e moveis entram em casa (apontado pelo plantao)", () => {
   assert.deepEqual(classificarNichos("Campainha Sem Fio Com Bateria Cib 101s Branca"), ["casa"]);
   assert.deepEqual(classificarNichos("Guarda-roupa Closet Modulado Valencia 199cm"), ["casa"]);
 });
+
+test("cervejeira e freezer entram em casa (rodada 2 do plantao)", () => {
+  assert.deepEqual(classificarNichos("[Regional] Fischer Cervejeira Infinity Multi Frost Free 92l Preto 127v"), ["casa"]);
+  assert.deepEqual(classificarNichos("Freezer Vertical Consul 159 Litros - Cvu18mb"), ["casa"]);
+});

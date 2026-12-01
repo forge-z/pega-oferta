@@ -62,7 +62,7 @@ export const NICHOS: Nicho[] = [
     nome: "Casa & Cozinha",
     palavras: [
       "airfryer", "air fryer", "fritadeira", "cafeteira", "liquidificador", "batedeira", "panela", "frigideira",
-      "micro-ondas", "microondas", "geladeira", "refrigerador", "fogao", "cooktop", "forno", "aspirador",
+      "micro-ondas", "microondas", "geladeira", "refrigerador", "cervejeira", "freezer", "adega", "chopeira", "frigobar", "fogao", "cooktop", "forno", "aspirador",
       "robo aspirador", "ventilador", "ar condicionado", "ar-condicionado", "maquina de lavar", "lava e seca",
       "lava-louca", "jogo de cama", "lencol", "toalha", "travesseiro", "edredom", "colchao", "sofa", "cadeira",
       "mesa!", "tapete", "cortina", "luminaria", "faqueiro", "talheres", "pote", "garrafa termica", "chaleira",
