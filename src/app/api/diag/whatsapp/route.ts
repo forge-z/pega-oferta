@@ -1,0 +1,54 @@
+import { NextResponse } from "next/server";
+import { conferirSegredoDiag } from "@/lib/segredo-interno";
+import { cabecalhosWhatsapp } from "@/lib/segredo-interno";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Ponte para o servico de WhatsApp do app (Baileys interno).
+ * GET  ?acao=status              -> estado real da sessao
+ * POST ?acao=conectar            -> inicia o socket e devolve o QR (data URL)
+ * POST ?acao=desconectar         -> encerra a sessao
+ *
+ * Existe porque o QR nao aparece sozinho: a sessao precisa receber /conectar.
+ */
+async function chamar(acao: string, metodo: "GET" | "POST") {
+  const base = (process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
+  const rota = acao === "status" ? "/status" : acao === "conectar" ? "/conectar" : "/desconectar";
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 30000);
+  try {
+    const r = await fetch(`${base}${rota}`, {
+      method: metodo,
+      headers: { ...cabecalhosWhatsapp(), "Content-Type": "application/json" },
+      body: metodo === "POST" ? "{}" : undefined,
+      signal: ctrl.signal,
+    });
+    const texto = await r.text();
+    let corpo: unknown = texto;
+    try {
+      corpo = JSON.parse(texto);
+    } catch {}
+    return { http: r.status, corpo };
+  } catch (e) {
+    return { http: 0, erro: String(e).slice(0, 160) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export async function GET(req: Request) {
+  const auth = conferirSegredoDiag(req.headers);
+  if (!auth.ok) return NextResponse.json({ erro: auth.erro }, { status: auth.status });
+  const acao = new URL(req.url).searchParams.get("acao") || "status";
+  const r = await chamar(acao, "GET");
+  return NextResponse.json(r);
+}
+
+export async function POST(req: Request) {
+  const auth = conferirSegredoDiag(req.headers);
+  if (!auth.ok) return NextResponse.json({ erro: auth.erro }, { status: auth.status });
+  const acao = new URL(req.url).searchParams.get("acao") || "conectar";
+  const r = await chamar(acao, "POST");
+  return NextResponse.json(r);
+}
