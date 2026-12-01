@@ -67,6 +67,7 @@ export const NICHOS: Nicho[] = [
       "lava-louca", "jogo de cama", "lencol", "toalha", "travesseiro", "edredom", "colchao", "sofa", "cadeira",
       "mesa!", "tapete", "cortina", "luminaria", "faqueiro", "talheres", "pote", "garrafa termica", "chaleira",
       "sanduicheira", "mixer", "purificador", "ferro de passar",
+      "manta", "climatizador", "cuba", "pia!", "xicara", "xícara", "maquina de costura", "costura",
       "campainha", "interfone", "fechadura", "guarda-roupa", "guarda roupa", "closet", "armario", "estante",
       "rack", "escrivaninha", "buffet", "sofa-cama",
     ],
@@ -82,6 +83,7 @@ export const NICHOS: Nicho[] = [
     id: "beleza",
     nome: "Beleza & Cuidados",
     palavras: [
+      "gillette", "lanolina", "massageador", "aparelho de barbear", "wella",
       "perfume", "eau de", "colonia", "maquiagem", "batom", "base liquida", "rimel", "mascara de cilios",
       "shampoo", "condicionador", "creme", "hidratante", "protetor solar", "skin care", "serum", "secador",
       "chapinha", "prancha", "escova rotativa", "barbeador", "aparador", "desodorante", "sabonete",
@@ -120,7 +122,7 @@ export const NICHOS: Nicho[] = [
     nome: "Bebês & Crianças",
     palavras: [
       // "bebe!" inteira: prefixo pegava "bebedouro"/"bebedor" (bebes vira bebe pela reducao)
-      "bebe!", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "reborn", "cadeira para auto", "cadeira auto", "bebe conforto", "lencos umedecidos", "lenco umedecido", "fraldas", "chupetas", "mamadeiras", "macacoes", "toalhas umedecidas", "carrinhos de bebe", "crianca", "brinquedo", "lego", "boneca", "barbie",
+      "bebe!", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "reborn", "buba", "nuk!", "mictorio", "mictório", "garrafinha", "cadeira para auto", "cadeira auto", "bebe conforto", "lencos umedecidos", "lenco umedecido", "fraldas", "chupetas", "mamadeiras", "macacoes", "toalhas umedecidas", "carrinhos de bebe", "crianca", "brinquedo", "lego", "boneca", "barbie",
       "hot wheels", "carrinho de bebe", "mamadeira", "chupeta", "lenco umedecido", "berco", "cadeirinha",
       "fisher-price", "mega bloks",
       // brinquedos que nao traziam o vocabulario de bebe e ficavam sem nicho
@@ -166,6 +168,7 @@ export const NICHOS: Nicho[] = [
     id: "mercado",
     nome: "Mercado & Bebidas",
     palavras: [
+      "gatorade", "isotonico", "isotônico", "ketchup", "maionese",
       "biscoito", "bolacha", "cafe!", "capsula", "chocolate", "cerveja", "vinho", "vodka", "whisky", "gin!",
       "refrigerante", "leite", "arroz", "feijao", "azeite", "acucar", "sabao", "lava roupas", "detergente",
       "papel higienico", "amaciante", "nescau", "nescafe", "oreo", "heineken",

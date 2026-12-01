@@ -382,6 +382,7 @@ interface OfertaTriagem {
   url_afiliado: string;
   url_original: string | null;
   nichos: string | null;
+  titulo?: string | null;
 }
 
 /** Motivo de quando o link nao leva a tag do usuario (ver religar-links). */
@@ -395,8 +396,25 @@ const NOME_LOJA: Record<string, string> = {
 };
 
 /** null = serve para o grupo. Texto = motivo do descarte. */
+/**
+ * Titulo que nao descreve produto: pagina de promocao, cupom ou categoria do
+ * agregador ("Amazon liberou", "Novo", "20% off acima", "Cupons Cyber Monday").
+ * Essas ofertas nao tem o que postar e nao devem ocupar a fila.
+ */
+const TITULO_SEM_PRODUTO =
+  /^(novo|amazon liberou|\d+\s*%\s*off|cupons?\b|cyber monday|black friday|oferta do dia|promo[cç][aã]o|oferta sem titulo|confira|aproveite)\b/i;
+
+export function tituloSemProduto(titulo: string | null | undefined): boolean {
+  const t = String(titulo || "").trim();
+  if (!t) return true;
+  if (TITULO_SEM_PRODUTO.test(t)) return true;
+  // Titulo curto sem nenhuma palavra de produto tambem nao serve.
+  return t.length < 12 && !/\d/.test(t);
+}
+
 export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem): string | null {
   const loja = detectarLoja(o.url_afiliado || "");
+  if (tituloSemProduto(o.titulo)) return "Sem produto identificado (titulo de promocao)";
   // Link curto de terceiro (is.gd/TinyURL) nao parece loja, mas a URL original
   // sim: aceita se qualquer um dos dois aponta para a loja oficial.
   if (!linkDeLojaOficial(o.url_afiliado) && !linkDeLojaOficial(o.url_original)) return "Sem link oficial de loja";
@@ -423,7 +441,7 @@ export function triarGrupo(jid: string): { fila: number; descartadas: number } {
   classificarOfertasPendentes();
   const novas = db
     .prepare(
-      `SELECT o.id, o.preco, o.desconto_pct, o.cupom, o.url_afiliado, o.url_original, o.nichos FROM ofertas o
+      `SELECT o.id, o.titulo, o.preco, o.desconto_pct, o.cupom, o.url_afiliado, o.url_original, o.nichos FROM ofertas o
        WHERE o.exemplo = 0 AND o.status != 'descartada'
          AND NOT EXISTS (SELECT 1 FROM grupo_esteira x WHERE x.jid = ? AND x.oferta_id = o.id)`
     )

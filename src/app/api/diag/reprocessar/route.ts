@@ -191,6 +191,7 @@ export async function POST(req: Request) {
       url_afiliado: r.url,
       url_original: String(r.o.url_original || ""),
       nichos: r.nichos,
+      titulo: String(r.o.titulo || ""),
     });
     const agora = new Date().toISOString();
     if (!motivo) {
