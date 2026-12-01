@@ -311,7 +311,7 @@ app.post("/upload", express.urlencoded({ extended: false, limit: "2mb" }), async
   tokensUpload.delete(t); // uso unico
   const r = await injetarCookies(String((req.body && req.body.cookies) || ""), "mac");
   const corpo = r.ok
-    ? `Sessao injetada: ${r.corpo.total_recebidos} cookies.<br>Confira: <a style="color:#9ef" href="/session-check-status">status</a>`
+    ? `Sessao injetada: ${r.corpo.total_recebidos} cookies. Confira com GET /session-check-status e o header x-webhook-secret`
     : `Falhou: ${JSON.stringify(r.corpo)}`;
   res.type("html").send(`<body style="font:15px system-ui;background:#141317;color:#eee;padding:24px"><pre>${corpo}</pre></body>`);
 });
