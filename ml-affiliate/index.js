@@ -398,6 +398,23 @@ app.get("/session-check", requireSecret, async (_req, res) => {
   }
 });
 
+/**
+ * Alguns links do Linkbuilder abrem a pagina de LISTAS do afiliado
+ * (/social/<perfil>/lists) em vez do produto -- o visitante nao ve o item e a
+ * oferta perde o sentido. Aqui o curto e aberto para conferir o destino.
+ */
+async function destinoDoCurto(curto) {
+  const context = await abrirContexto();
+  const pg = await context.newPage();
+  try {
+    await pg.goto(curto, { waitUntil: "domcontentloaded", timeout: 25000 });
+    await pg.waitForTimeout(700);
+    return pg.url();
+  } finally {
+    await pg.close().catch(() => {});
+  }
+}
+
 app.get("/convert", requireSecret, async (req, res) => {
   const alvo = String(req.query.url || "").trim();
   const tag = String(req.query.tag || EXPECTED_TAG || "").trim();
@@ -428,6 +445,15 @@ app.get("/convert", requireSecret, async (req, res) => {
     if (!r.ok) {
       if (r.kind === "sessao_expirada") expiradaAte = Date.now() + 2 * 60 * 1000;
       return res.status(r.kind === "sessao_expirada" ? 401 : 400).json({ error: r.detail || r.kind, kind: r.kind });
+    }
+    // Confere o destino antes de cachear: link de lista nao serve como oferta.
+    const destino = await destinoDoCurto(r.shortlink).catch(() => "");
+    if (/\/lists(\?|$)/i.test(destino)) {
+      return res.status(422).json({
+        error: "linkbuilder devolveu lista, nao produto",
+        kind: "lista",
+        destino: destino.slice(0, 120),
+      });
     }
     cache.set(chave, { shortlink: r.shortlink, em: Date.now() });
     return res.json({ shortlink: r.shortlink, via: "api", produto: chave });

@@ -95,6 +95,19 @@ export async function GET(req: Request) {
     })
   );
 
+  // O canal do app e o servico Baileys interno (WHATSAPP_URL), nao o OpenWA.
+  let whatsapp: Record<string, unknown> = { erro: "nao consultado" };
+  try {
+    const waUrl = (process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 6000);
+    const r = await fetch(`${waUrl}/status`, { signal: ctrl.signal });
+    clearTimeout(t);
+    whatsapp = { http: r.status, ...((await r.json()) as Record<string, unknown>) };
+  } catch (e) {
+    whatsapp = { erro: String(e).slice(0, 120) };
+  }
+
   let nichosContagem: Array<{ nichos: string; total: number; ultima: string }> = [];
   let fontesStats: Array<Record<string, unknown>> = [];
   try {
@@ -110,6 +123,7 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     sem_nicho: semNichoLista,
+    whatsapp,
     nichos_contagem: nichosContagem,
     fontes: fontesStats,
     terceiros_liberados: (() => { try { const r = db.prepare("SELECT valor FROM configuracoes WHERE chave = 'fontes_terceiros_liberadas'").get() as {valor:string}|undefined; return r?.valor ?? "(nao definido)"; } catch { return "(erro)"; } })(),

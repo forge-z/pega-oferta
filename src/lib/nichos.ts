@@ -95,6 +95,7 @@ export const NICHOS: Nicho[] = [
     id: "moda",
     nome: "Moda & Acessórios",
     palavras: [
+      "acessorio", "acessórios", "presilha", "tiara", "prendedor", "kit condor",
       "camiseta", "camisa", "blusa", "calca", "bermuda", "short", "vestido", "saia", "tenis", "sapato",
       "sandalia", "chinelo", "bota!", "bolsa", "mochila", "carteira", "relogio", "jaqueta", "moletom",
       "casaco", "cueca", "calcinha", "sutia", "meia!", "meias!", "lingerie", "oculos", "bone!", "pijama",
