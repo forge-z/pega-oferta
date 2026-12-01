@@ -316,7 +316,7 @@ app.post("/upload", express.urlencoded({ extended: false, limit: "2mb" }), async
   res.type("html").send(`<body style="font:15px system-ui;background:#141317;color:#eee;padding:24px"><pre>${corpo}</pre></body>`);
 });
 
-app.get("/session-check-status", async (_req, res) => {
+app.get("/session-check-status", requireSecret, async (_req, res) => {
   try {
     const p = await abaDoPainel();
     const logado = !/\/login|\/registration|account-verification/i.test(p.url());
@@ -402,9 +402,27 @@ app.get("/session-check", requireSecret, async (_req, res) => {
  * Alguns links do Linkbuilder abrem a pagina de LISTAS do afiliado
  * (/social/<perfil>/lists) em vez do produto -- o visitante nao ve o item e a
  * oferta perde o sentido. Aqui o curto e aberto para conferir o destino.
+ *
+ * IMPORTANTE: a conferencia roda num navegador ANONIMO, sem os cookies da conta
+ * de afiliado. Abrir o proprio link curto com a conta logada pode ser lido pelo
+ * Mercado Livre como clique fraudulento (autoclique) e inflar o relatorio.
  */
+let ctxAnonimo = null;
+async function contextoAnonimo() {
+  if (ctxAnonimo && !ctxAnonimo.browser()?.isConnected?.()) ctxAnonimo = null;
+  if (!ctxAnonimo) {
+    const browser = await chromium.launch({ args: BASE_ARGS });
+    ctxAnonimo = await browser.newContext({
+      userAgent: CFG[plataforma()].userAgent,
+      viewport: CFG[plataforma()].viewport,
+    });
+    ctxAnonimo.__browser = browser;
+  }
+  return ctxAnonimo;
+}
+
 async function destinoDoCurto(curto) {
-  const context = await abrirContexto();
+  const context = await contextoAnonimo();
   const pg = await context.newPage();
   try {
     await pg.goto(curto, { waitUntil: "domcontentloaded", timeout: 25000 });
