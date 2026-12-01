@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, ImagePlus, Save, Trash2 } from "lucide-react";
 
 export function IdentidadeMarcaCard() {
-  const [arroba, setArroba] = useState("@pegaoferta");
+  const [arroba, setArroba] = useState("festaz.com.br");
   const [logoUrl, setLogoUrl] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [salvo, setSalvo] = useState(false);
@@ -40,7 +40,7 @@ export function IdentidadeMarcaCard() {
       const res = await fetch("/api/config", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ arroba_marca: arroba.trim() || "@pegaoferta", logo_data_url: logoUrl }),
+        body: JSON.stringify({ arroba_marca: arroba.trim() || "festaz.com.br", logo_data_url: logoUrl }),
       });
       if (res.ok) {
         setSalvo(true);

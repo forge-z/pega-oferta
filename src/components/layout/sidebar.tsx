@@ -208,7 +208,7 @@ export function Sidebar({
   nomeOperacao = "Pega Oferta",
   desejosMatch = 0,
   monitoresAtingidos = 0,
-  arrobaMarca = "@pegaoferta",
+  arrobaMarca = "festaz.com.br",
   logoUrl = "",
 }: SidebarProps) {
   const pathname = usePathname();

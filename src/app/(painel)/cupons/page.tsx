@@ -54,7 +54,7 @@ export default function CuponsPage() {
   const [gruposEspelhados, setGruposEspelhados] = useState(0);
   const [gruposWa, setGruposWa] = useState<GrupoWa[]>([]);
   const [waConectado, setWaConectado] = useState(false);
-  const [arroba, setArroba] = useState("@pegaoferta");
+  const [arroba, setArroba] = useState("festaz.com.br");
   const [logoProjeto, setLogoProjeto] = useState("");
 
   // Padrao editavel de arte e mensagem

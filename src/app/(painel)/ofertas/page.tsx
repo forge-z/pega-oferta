@@ -80,7 +80,7 @@ export default function OfertasPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [disparandoId, setDisparandoId] = useState<string | null>(null);
   const [ofertaCard, setOfertaCard] = useState<Oferta | null>(null);
-  const [identidade, setIdentidade] = useState({ arroba: "@pegaoferta", logo: "" });
+  const [identidade, setIdentidade] = useState({ arroba: "festaz.com.br", logo: "" });
   const [contagem, setContagem] = useState<Record<string, number>>({});
   const [sincronizando, setSincronizando] = useState(false);
 
@@ -116,7 +116,7 @@ export default function OfertasPage() {
       .then((d: { config?: { arroba_marca?: string; logo_data_url?: string } }) => {
         if (d.config) {
           setIdentidade({
-            arroba: d.config.arroba_marca || "@pegaoferta",
+            arroba: d.config.arroba_marca || "festaz.com.br",
             logo: d.config.logo_data_url || "",
           });
         }

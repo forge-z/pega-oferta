@@ -43,7 +43,7 @@ export default function VitrinePage() {
                 {config.nome_vitrine}
               </span>
               <span className="block font-mono text-xs text-tinta-3">
-                {config.arroba_marca || "@pegaoferta"}
+                {config.arroba_marca || "festaz.com.br"}
               </span>
             </div>
           </div>
@@ -59,7 +59,7 @@ export default function VitrinePage() {
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <div className="mb-8">
-          <p className="sobrelinha mb-2">OFERTAS VERIFICADAS · {config.arroba_marca || "@pegaoferta"}</p>
+          <p className="sobrelinha mb-2">OFERTAS VERIFICADAS · {config.arroba_marca || "festaz.com.br"}</p>
           <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
             {config.nome_vitrine}
             <span className="text-fogo">.</span>

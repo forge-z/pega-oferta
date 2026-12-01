@@ -111,7 +111,7 @@ const DEFAULT_CONFIG: ConfigOperacao = {
   horario_fim: "23:00",
   nome_vitrine: "Pega Oferta",
   subtitulo_vitrine: "Achados verificados do dia com cupom e link direto.",
-  arroba_marca: "@pegaoferta",
+  arroba_marca: "festaz.com.br",
   logo_data_url: "",
   awin_api_token: "",
 };
@@ -229,6 +229,17 @@ export function getDb(): DatabaseSync {
     db.exec("UPDATE ofertas SET link_proprio = NULL");
   } catch {
     /* coluna ja existe */
+  }
+
+  // O handle da marca virou dominio: quem tinha o arroba antigo gravado passa a ver
+  // festaz.com.br na arte e na legenda, sem precisar reconfigurar na mao.
+  try {
+    db.prepare(
+      "UPDATE configuracoes SET valor='festaz.com.br' " +
+        "WHERE chave='arroba_marca' AND lower(trim(valor)) IN ('@pegaoferta','pegaoferta','@pega-oferta','@pegaofertas')"
+    ).run();
+  } catch {
+    /* tabela ainda nao existe nesta execucao */
   }
 
   seedInitialData(db);

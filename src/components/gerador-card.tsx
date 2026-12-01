@@ -56,7 +56,7 @@ export function GeradorCardModal({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [escuro, setEscuro] = useState(true);
-  const [arroba, setArroba] = useState(arrobaInicial || "@pegaoferta");
+  const [arroba, setArroba] = useState(arrobaInicial || "festaz.com.br");
 
   useEffect(() => {
     const canvas = canvasRef.current;

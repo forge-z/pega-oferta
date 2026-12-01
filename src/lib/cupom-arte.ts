@@ -110,19 +110,11 @@ export const ESTILOS_LOJA: Record<string, EstiloLoja> = {
   },
 };
 
-// Logo padrao do projeto (apenas o bichinho, fundo transparente)
-const LOGO_PROJETO_PADRAO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 4 76 82" width="100" height="100">
-  <rect x="46" y="10" width="8" height="14" rx="4" fill="#D94E0F"/>
-  <circle cx="50" cy="11" r="6.5" fill="#F06526"/>
-  <rect x="16" y="23" width="68" height="60" rx="22" fill="#F06526"/>
-  <rect x="24" y="34" width="52" height="36" rx="14" fill="#111318"/>
-  <rect x="34" y="45" width="9" height="14" rx="4.5" fill="#FFFFFF"/>
-  <rect x="57" y="45" width="9" height="14" rx="4.5" fill="#FFFFFF"/>
-  <rect x="45" y="75" width="10" height="3.5" rx="1.75" fill="#111318" opacity="0.35"/>
-</svg>`;
+// Sem arte padrao: o rodape mostra apenas o dominio da marca.
 
+/** Sem logo padrao: a arte nao desenha mais mascote, so o dominio da marca. */
 export function obterLogoProjetoPadraoDataUrl(): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(LOGO_PROJETO_PADRAO_SVG)}`;
+  return "";
 }
 
 function carregarImagem(src: string): Promise<HTMLImageElement | null> {
@@ -381,7 +373,7 @@ export async function renderizarArteCupomPng(params: {
     const rodapeY = cardY + cardH - 64;
     const logoSrc = params.logoProjetoDataUrl?.trim() || obterLogoProjetoPadraoDataUrl();
     const projImg = await carregarImagem(logoSrc);
-    const arrobaTxt = (params.arroba || "@pegaoferta").trim();
+    const arrobaTxt = (params.arroba || "festaz.com.br").trim();
 
     ctx.font = "700 34px system-ui, -apple-system, 'Segoe UI', sans-serif";
     const textW = arrobaTxt ? ctx.measureText(arrobaTxt).width : 0;
