@@ -2,6 +2,7 @@ import { gerarId, getConfigOperacao } from "./db";
 import { getDbV4, salvarConfigAutomacao } from "./db-v4";
 import { FONTES_GERAIS, NICHOS, NICHOS_POR_ID, classificarNichos, lerListaNichos } from "./nichos";
 import { dispararOfertaEmGrupos } from "./disparador";
+import { idDoProduto, motivoPrecoSuspeito, precoInstavel } from "./produto";
 import { detectarLoja, ehLojaOficial, linkDeLojaOficial, type LojaOficial } from "./afiliado";
 import { formatarMensagemOferta } from "./parser";
 
@@ -418,6 +419,43 @@ export function tituloSemProduto(titulo: string | null | undefined): boolean {
   return false;
 }
 
+export const MOTIVO_PRODUTO_REPETIDO = "Mesmo produto ja foi enviado (72h)";
+export const MOTIVO_PRECO_INSTAVEL = "Preco instavel para o mesmo produto";
+
+/** Id do produto desta oferta (ASIN/MLB/Shopee), nunca a URL. */
+function idDaOferta(o: { url_afiliado?: string | null; url_original?: string | null }): string | null {
+  return idDoProduto(o.url_afiliado || "") || idDoProduto(o.url_original || "");
+}
+
+/** Ofertas do mesmo produto nas ultimas N horas (para dedupe e preco). */
+function ofertasDoMesmoProduto(id: string, horas: number) {
+  const db = getDbGrupos();
+  const desde = new Date(Date.now() - horas * 3600 * 1000).toISOString();
+  const linhas = db
+    .prepare("SELECT id, preco, url_afiliado, url_original, criado_em FROM ofertas WHERE criado_em > ?")
+    .all(desde) as Array<{ id: string; preco: number; url_afiliado: string; url_original: string; criado_em: string }>;
+  return linhas.filter((l) => idDaOferta(l) === id);
+}
+
+/** Ja saiu para este grupo nos ultimos 3 dias? */
+function jaSaiuEsseProduto(jid: string, ofertaId: string): boolean {
+  const db = getDbGrupos();
+  const alvo = db.prepare("SELECT url_afiliado, url_original FROM ofertas WHERE id = ?").get(ofertaId) as
+    | { url_afiliado: string; url_original: string }
+    | undefined;
+  if (!alvo) return false;
+  const id = idDaOferta(alvo);
+  if (!id) return false;
+  const desde = new Date(Date.now() - 72 * 3600 * 1000).toISOString();
+  const enviadas = db
+    .prepare(
+      `SELECT o.url_afiliado, o.url_original FROM grupo_esteira ge JOIN ofertas o ON o.id = ge.oferta_id
+       WHERE ge.jid = ? AND ge.status = 'enviada' AND ge.atualizado_em > ?`
+    )
+    .all(jid, desde) as Array<{ url_afiliado: string; url_original: string }>;
+  return enviadas.some((e) => idDaOferta(e) === id);
+}
+
 export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem): string | null {
   const loja = detectarLoja(o.url_afiliado || "");
   if (tituloSemProduto(o.titulo)) return "Sem produto identificado (titulo de promocao)";
@@ -436,6 +474,15 @@ export function motivoDescarte(g: GrupoAuto, o: OfertaTriagem): string | null {
   if (g.desconto_min > 0 && desconto < g.desconto_min) return `Desconto ${desconto}% (mínimo ${g.desconto_min}%)`;
   if (g.preco_min > 0 && o.preco < g.preco_min) return `Abaixo de R$ ${g.preco_min}`;
   if (g.preco_max > 0 && o.preco > g.preco_max) return `Acima de R$ ${g.preco_max}`;
+  // Coleta errada de preco e produto repetido sao os dois defeitos que ja
+  // vazaram para o grupo: 7,86 num pack de 50 e a mesma fralda duas vezes.
+  const precoRuim = motivoPrecoSuspeito(Number(o.preco) || 0, Number(o.desconto_pct) || 0);
+  if (precoRuim) return precoRuim;
+  const id = idDaOferta(o);
+  if (id) {
+    if (precoInstavel(ofertasDoMesmoProduto(id, 24).map((l) => Number(l.preco) || 0))) return MOTIVO_PRECO_INSTAVEL;
+    if (jaSaiuEsseProduto(g.jid, o.id)) return MOTIVO_PRODUTO_REPETIDO;
+  }
   return null;
 }
 
@@ -591,6 +638,12 @@ async function enviarUma(g: GrupoAuto, ofertaId: string): Promise<{ ok: boolean;
            atualizado_em = excluded.atualizado_em`
       )
       .run(g.jid, ofertaId, status, motivo, agora, agora);
+
+  // Guarda final: a triagem pode ter rodado antes da outra oferta sair.
+  if (jaSaiuEsseProduto(g.jid, ofertaId)) {
+    marcar("descartada", MOTIVO_PRODUTO_REPETIDO);
+    return { ok: false, parar: false, detalhe: MOTIVO_PRODUTO_REPETIDO };
+  }
 
   if (getConfigOperacao().modo_teste) {
     const oferta = db.prepare("SELECT * FROM ofertas WHERE id = ?").get(ofertaId) as never;

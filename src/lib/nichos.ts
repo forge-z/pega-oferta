@@ -40,6 +40,7 @@ export const NICHOS: Nicho[] = [
     id: "celulares",
     nome: "Celulares",
     palavras: [
+      "samsung", "galaxy",
       "celular", "smartphone", "iphone", "galaxy", "motorola", "moto g", "xiaomi", "redmi", "poco!",
       "realme", "capinha", "capa para celular", "pelicula",
     ],
@@ -125,6 +126,7 @@ export const NICHOS: Nicho[] = [
     id: "bebes",
     nome: "Bebês & Crianças",
     palavras: [
+      "hipoglos", "babymed", "pomada", "lenco umedecido", "mamypoko", "haste", "algodao", "assadura",
       "escavadeira", "brinquedo", "brinquedos", "toy story", "shimmer",
       // "bebe!" inteira: prefixo pegava "bebedouro"/"bebedor" (bebes vira bebe pela reducao)
       "bebe!", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "reborn", "buba", "nuk!", "mictorio", "mictório", "garrafinha", "cadeira para auto", "cadeira auto", "bebe conforto", "lencos umedecidos", "lenco umedecido", "fraldas", "chupetas", "mamadeiras", "macacoes", "toalhas umedecidas", "carrinhos de bebe", "crianca", "brinquedo", "lego", "boneca", "barbie",
