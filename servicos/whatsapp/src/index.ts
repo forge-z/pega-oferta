@@ -104,6 +104,7 @@ interface InstanciaWa {
   sock: WASocket | null;
   estado: Estado;
   qrDataUrl: string | null;
+  ultimoErro: string | null;
   numero: string | null;
   iniciando: boolean;
   gruposCache: GrupoInfo[];
@@ -144,6 +145,7 @@ function criarRegistroInstancia(id: string, nome?: string): InstanciaWa {
     sock: null,
     estado: "desconectado",
     qrDataUrl: null,
+    ultimoErro: null,
     numero: null,
     iniciando: false,
     gruposCache: [],
@@ -447,6 +449,9 @@ async function conectarInstancia(id = "principal", nome?: string) {
       if (u.connection === "close") {
         const code = (u.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined)
           ?.output?.statusCode;
+        const erro = u.lastDisconnect?.error as { message?: string; output?: { payload?: unknown } } | undefined;
+        inst.ultimoErro = `close ${code ?? "?"}: ${erro?.message || JSON.stringify(erro?.output?.payload || {}).slice(0, 160)}`;
+        console.log(`[whatsapp:${inst.id}] ${inst.ultimoErro}`);
         inst.sock = null;
         if (code === DisconnectReason.loggedOut || code === DisconnectReason.badSession) {
           await fs.rm(inst.sessaoDir, { recursive: true, force: true });
@@ -535,6 +540,7 @@ function resumirInstancia(i: InstanciaWa) {
     nome: i.nome,
     estado: i.estado,
     qr: i.qrDataUrl,
+    ultimoErro: i.ultimoErro,
     numero: i.numero,
     grupos_count: i.gruposCache.length,
   };
@@ -583,6 +589,7 @@ const server = http.createServer(async (req, res) => {
       return responder(res, 200, {
         estado: primeiraConectada?.estado || principal.estado,
         qr: principal.qrDataUrl,
+      ultimoErro: principal.ultimoErro,
         numero: primeiraConectada?.numero || principal.numero,
         grupos_espelhados: [...gruposEspelhados],
         instancias: Array.from(instancias.values()).map(resumirInstancia),
