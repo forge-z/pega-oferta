@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { getDb, type Marca } from "./db";
-import { lerTagMercadoLivre, type LojaDetectada } from "./afiliado";
+import { type LojaDetectada } from "./afiliado";
 
 /**
  * Shopee Affiliate Open API (Brasil).
@@ -102,41 +102,9 @@ export async function finalizarLinkAfiliado<
 >(
   conv: T,
   urlProduto: string,
-  marca?: Pick<Marca, "mercadolivre_tag"> | null
+  _marca?: Pick<Marca, "mercadolivre_tag"> | null
 ): Promise<T & { linkProprio: boolean }> {
   const semProva = { ...conv, linkProprio: false };
-  // Mercado Livre: o link oficial curto (meli.la) sai de um Chromium logado no
-  // painel de afiliados, servido pelo container ml-affiliate. Sem ele, fica o
-  // link limpo com matt_word + matt_tool.
-  if (conv.loja === "mercadolivre") {
-    const base = (process.env.ML_AFFILIATE_URL || "").trim().replace(/\/+$/, "");
-    if (!base) return semProva;
-    // Etiqueta explicita da marca ("word:tool" -> word); sem ela o servico usaria a padrao dele.
-    const etiqueta = lerTagMercadoLivre(marca?.mercadolivre_tag).word;
-    const query = `url=${encodeURIComponent(conv.urlAfiliado)}${etiqueta ? `&tag=${encodeURIComponent(etiqueta)}` : ""}`;
-    try {
-      const controle = new AbortController();
-      const timer = setTimeout(() => controle.abort(), 25000);
-      const res = await fetch(`${base}/convert?${query}`, {
-        headers: { "x-webhook-secret": process.env.ML_AFFILIATE_SECRET || "" },
-        signal: controle.signal,
-      });
-      clearTimeout(timer);
-      if (res.ok) {
-        const dados = (await res.json()) as { shortlink?: string; via?: string };
-        const curto = (dados.shortlink || "").trim();
-        if (/meli\.la|mercadolivre\.com\/sec/i.test(curto)) {
-          // "ja_era_minha" so ecoa um curto que ja veio pronto: nao prova nada.
-          const proprio = Boolean(etiqueta) && dados.via !== "ja_era_minha";
-          return { ...conv, urlAfiliado: curto, convertido: true, linkProprio: proprio };
-        }
-      }
-    } catch {
-      /* sem servico no ar: segue com o link limpo */
-    }
-    return semProva;
-  }
-
   if (conv.loja !== "shopee") return semProva;
   // Sem Open API nao ha link oficial da Shopee: vai a URL limpa com a tag da
   // marca. Quem encurta e o nosso proprio dominio, no disparo (link-curto.ts).
