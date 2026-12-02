@@ -433,6 +433,97 @@ async function destinoDoCurto(curto) {
   }
 }
 
+// --- dono do link curto -----------------------------------------------------
+// /social/<slug> identifica a conta de afiliado dona do link curto. Nao basta
+// o dominio: meli.la de agregador (Pechinchou e afins) tambem e' meli.la, e
+// repostar isso entrega a comissao ao dono do link, nao a nos.
+function nossoSlug() {
+  return String(process.env.ML_PROFILE_SLUG || "alex_brgs").trim().toLowerCase();
+}
+
+async function donoDoLinkCurto(curto) {
+  try {
+    const r = await fetch(curto, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(12000),
+      headers: { "user-agent": (PROFILES[plataforma()] || PROFILES.mac).userAgent },
+    });
+    const loc = String(r.headers.get("location") || "");
+    const m = loc.match(/\/social\/([A-Za-z0-9_.-]+)/i);
+    if (!m) return null;
+    return m[1].toLowerCase() === nossoSlug() ? "nosso" : "terceiro";
+  } catch {
+    return null;
+  }
+}
+
+// A pagina /social/ de terceiro traz o JSON do card com action_links:
+// id=show_product e a url do produto. Marcador e' confiavel; casar titulo com
+// slug pegava o produto errado (recomendacoes da propria pagina).
+async function produtoDoLinkDeTerceiro(curto) {
+  try {
+    const r = await fetch(curto, {
+      redirect: "follow",
+      signal: AbortSignal.timeout(20000),
+      headers: {
+        "user-agent": (PROFILES[plataforma()] || PROFILES.mac).userAgent,
+        "accept-language": "pt-BR",
+      },
+    });
+    let html = String(await r.text());
+    html = html.split("\\u002F").join("/").split("\\/").join("/");
+    const marcador = html.indexOf("show_product");
+    if (marcador < 0) return produtoPorTitulo(html);
+    const trecho = html.slice(marcador, marcador + 900);
+    const posUrl = trecho.indexOf("url");
+    if (posUrl < 0) return null;
+    const abre = trecho.indexOf("\"", trecho.indexOf(":", posUrl));
+    const fecha = trecho.indexOf("\"", abre + 1);
+    if (abre < 0 || fecha < 0) return null;
+    let limpo = trecho.slice(abre + 1, fecha).split("#")[0].replace(/&amp;/g, "&");
+    const lixo = ["matt_event_ts", "matt_d2id", "matt_tracing_id", "matt_tool_id", "matt_word", "matt_tool", "reco_id", "tracking_id", "c_id", "c_uid", "source", "polycard_client"];
+    for (const chave of lixo) limpo = limpo.replace(new RegExp("[?&]" + chave + "=[^&]*", "gi"), "");
+    limpo = limpo.replace(/[?&]+$/, "");
+    if (!/^https?:\/\//i.test(limpo)) return null;
+    return limpo;
+  } catch {
+    return null;
+  }
+}
+
+
+// Fallback para paginas sem o marcador: usa o og:title e os links de produto,
+// exigindo que TODOS os termos do slug aparecam no titulo (evita pegar
+// recomendacao parecida).
+function produtoPorTitulo(html) {
+  const semAcento = (x) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const bruto = (html.match(/<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']+)/i) || [])[1] || "";
+  const titulo = bruto.replace(/\s*-\s*R\$.*$/i, "");
+  const palavras = new Set(semAcento(titulo).split(/[^a-z0-9]+/).filter((w) => w.length > 2));
+  if (!palavras.size) return null;
+  const links = [...new Set(html.match(/https:\/\/[a-z.]*mercadolivre\.com\.br\/[A-Za-z0-9/_.-]*MLB[A-Za-z0-9-]{6,}[A-Za-z0-9/_.-]*/gi) || [])];
+  let melhor = null;
+  let melhorNota = 0;
+  for (const link of links) {
+    const partes = semAcento(link).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^mlb/.test(w));
+    if (partes.length < 3) continue;
+    const casam = partes.filter((w) => palavras.has(w)).length;
+    const nota = casam / partes.length;
+    if (nota > melhorNota) {
+      melhor = link;
+      melhorNota = nota;
+    }
+  }
+  return melhorNota >= 0.9 ? melhor.split("#")[0] : null;
+}
+
+// Etiqueta da nossa conta no link: e' ela que atribui a comissao.
+function comEtiqueta(url, tag) {
+  const q = "matt_word=" + encodeURIComponent(tag) + "&matt_tool=" + encodeURIComponent(String(process.env.ML_MATT_TOOL || "50958232"));
+  const base = url.replace(/[?&](matt_word|matt_tool)=[^&]*/gi, "").replace(/[?&]+$/, "");
+  return base + (base.includes("?") ? "&" : "?") + q;
+}
+
 app.get("/convert", requireSecret, async (req, res) => {
   const alvo = String(req.query.url || "").trim();
   const tag = String(req.query.tag || EXPECTED_TAG || "").trim();
@@ -448,11 +539,25 @@ app.get("/convert", requireSecret, async (req, res) => {
   // matt_tool dava falso positivo: o painel monta a URL do produto com a tag
   // antes de pedir a conversao, entao isso devolvia o link longo como se
   // fosse curto e o app caia no fallback sem converter nada.
+  let alvoFinal = alvo;
+  // Link curto so passa direto quando o perfil dono e' o nosso.
   if (/meli\.la|mercadolivre\.com\/sec/i.test(alvo)) {
-    return res.json({ shortlink: alvo, via: "ja_era_minha" });
+    const dono = await donoDoLinkCurto(alvo);
+    if (dono === "nosso") return res.json({ shortlink: alvo, via: "ja_era_minha" });
+    if (dono === "terceiro") {
+      const doOutro = await produtoDoLinkDeTerceiro(alvo);
+      if (!doOutro) {
+        return res.status(422).json({
+          error: "link curto de outro afiliado e produto nao identificado",
+          kind: "link_de_terceiro",
+        });
+      }
+      // Nao repostamos o curto dele: devolvemos o produto com a NOSSA etiqueta.
+      return res.json({ shortlink: comEtiqueta(doOutro, tag), via: "produto_do_terceiro_com_etiqueta" });
+    }
   }
 
-  const produto = await resolverAteProduto(alvo);
+  const produto = await resolverAteProduto(alvoFinal);
   if (!produto) return res.status(400).json({ error: "nao consegui resolver a URL ate um produto do ML" });
   const chave = produto.replace(/[?#].*$/, "");
   const doCache = cache.get(chave);
@@ -481,9 +586,11 @@ app.get("/convert", requireSecret, async (req, res) => {
   }
 });
 
-app.listen(PORT, "0.0.0.0", () => {
+if (process.env.ML_NO_LISTEN !== "1") app.listen(PORT, "0.0.0.0", () => {
   console.log(`[ml-affiliate] ouvindo em 0.0.0.0:${PORT} | via=${VIA} | tags=${TAGS.join(",") || "(nenhuma)"}`);
 });
+
+if (process.env.ML_EXPORT_HELPERS === "1") module.exports = { donoDoLinkCurto, produtoDoLinkDeTerceiro, nossoSlug, comEtiqueta };
 
 process.on("SIGTERM", async () => {
   await fecharContexto();
