@@ -352,6 +352,13 @@ export function normalizarTagMercadoLivre(valor?: string | null): string {
   return t.word || t.tool;
 }
 
+function produtoMlDireto(u: URL): boolean {
+  return u.protocol === "https:" && !u.username && !u.password && !u.port &&
+    /^(?:(?:www|produto)[.])?mercadolivre[.]com[.]br$/i.test(u.hostname) &&
+    /(?:^[/]MLB-[0-9]+(?:-|[/]|$)|[/]p[/]MLB[0-9]+[/]?$)/i.test(u.pathname) &&
+    !/^[/](?:social|sec)[/]/i.test(u.pathname);
+}
+
 export function converterLinkAfiliado(
   urlExpandida: string,
   marca: Pick<
@@ -423,7 +430,7 @@ export function converterLinkAfiliado(
       return { urlAfiliado: urlLimpa, loja, convertido: true };
     }
 
-    if (loja === "mercadolivre" && ml) {
+    if (loja === "mercadolivre" && ml && produtoMlDireto(u)) {
       const t = lerTagMercadoLivre(ml);
       // O link que vem de busca do ML carrega um fragmento gigante
       // (#polycard_client=search-desktop&be_origin=searchv2&tracking_id=...&sid=search)
@@ -574,7 +581,7 @@ export function linkComTagDoUsuario(
   }
   if (loja === "mercadolivre") {
     const t = lerTagMercadoLivre(marca.mercadolivre_tag);
-    return t.completa && u.searchParams.get("matt_word") === t.word && u.searchParams.get("matt_tool") === t.tool;
+    return produtoMlDireto(u) && t.completa && u.searchParams.get("matt_word") === t.word && u.searchParams.get("matt_tool") === t.tool;
   }
   if (loja === "shopee") {
     if (linkCurtoShopee(url)) {

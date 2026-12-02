@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { converterLinkAfiliado, detectarLoja } from "@/lib/afiliado";
+import { converterLinkAfiliado, detectarLoja, linkComTagDoUsuario } from "@/lib/afiliado";
 import { finalizarLinkAfiliado } from "@/lib/shopee-api";
 import { getDbV4 } from "@/lib/db-v4";
 import { conferirSegredoDiag } from "@/lib/segredo-interno";
@@ -11,7 +11,7 @@ const PRODUTO_TESTE =
   "https://www.mercadolivre.com.br/eu-duvido-voce-terminar-este-livro-mafra-giuliana-editora-planeta-capa-mole/p/MLB74135784";
 
 /**
- * Diagnostico do caminho Mercado Livre -> meli.la.
+ * Diagnostico do caminho Mercado Livre -> produto direto.
  * Roda o MESMO codigo que uma oferta real atravessa, nao um fetch solto.
  * Exige login + x-diag-secret (DIAG_SECRET); nunca devolve segredo.
  */
@@ -19,11 +19,7 @@ export async function GET(req: Request) {
   const auth = conferirSegredoDiag(req.headers);
   if (!auth.ok) return NextResponse.json({ erro: auth.erro }, { status: auth.status });
 
-  const base = (process.env.ML_AFFILIATE_URL || "").trim().replace(/\/+$/, "");
-  const etapa: Record<string, unknown> = {
-    env_url: base || "(vazia)",
-    env_secret_presente: Boolean(process.env.ML_AFFILIATE_SECRET),
-  };
+  const etapa: Record<string, unknown> = { modo: "link_direto" };
 
   const db = getDbV4();
   const marca = db.prepare("SELECT * FROM marcas ORDER BY criado_em ASC LIMIT 1").get() as Record<string, unknown> | undefined;
@@ -34,19 +30,20 @@ export async function GET(req: Request) {
 
   etapa.loja_detectada = detectarLoja(produto);
   const conv = converterLinkAfiliado(produto, marca as never);
-  etapa.apos_converter = { loja: conv.loja, convertido: conv.convertido, url: conv.urlAfiliado.slice(0, 160) };
+  etapa.apos_converter = { loja: conv.loja, convertido: conv.convertido, url: conv.urlAfiliado };
 
   const t0 = Date.now();
   try {
     const fim = await finalizarLinkAfiliado(conv, produto, marca as never);
     etapa.finalizar_ms = Date.now() - t0;
     etapa.final = {
-      url: fim.urlAfiliado.slice(0, 160),
+      url: fim.urlAfiliado,
       virou_meli_la: /meli\.la/i.test(fim.urlAfiliado),
       convertido: fim.convertido,
       link_proprio: fim.linkProprio,
     };
-    etapa.conclusao = /meli\.la/i.test(fim.urlAfiliado) ? "OK: caminho real converte" : "FALHOU: voltou link limpo";
+    const valido = linkComTagDoUsuario(fim.urlAfiliado, marca as never, { shopeeApiAtiva: false });
+    etapa.conclusao = valido ? "OK: link direto com etiqueta" : "FALHOU: link direto invalido";
   } catch (e) {
     etapa.finalizar_erro = String(e).slice(0, 200);
     etapa.conclusao = "excecao no caminho real";
