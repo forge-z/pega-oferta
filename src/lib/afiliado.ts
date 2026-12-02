@@ -86,6 +86,25 @@ export function linkDeLojaOficial(url: string | null | undefined): boolean {
 const UA_EXPANDIR =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
+/** URL canonica de produto do ML: pagina de produto ou anuncio exato em /up/MLBU. */
+export function normalizarProdutoMl(bruta: string): string | null {
+  let u: URL;
+  try {
+    const texto = bruta.replace(/\\u002F/gi, "/").replace(/&amp;/g, "&").trim();
+    u = new URL(/^https?:[/][/]/i.test(texto) ? texto : `https://${texto.replace(/^[/][/]/, "")}`);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" || !/^(?:www\.|produto\.)?mercadolivre\.com\.br$/i.test(u.hostname)) return null;
+  if (/^[/](?:social|sec)[/]/i.test(u.pathname)) return null;
+  if (/[/]up[/]MLBU\d+[/]?$/i.test(u.pathname)) {
+    const anuncio = (u.searchParams.get("pdp_filters") || "").match(/^item_id:(MLB\d+)$/)?.[1];
+    return anuncio ? `https://www.mercadolivre.com.br${u.pathname}?pdp_filters=item_id:${anuncio}` : null;
+  }
+  const produto = /[/]p[/]MLB\d+[/]?$/i.test(u.pathname) || /MLB-\d{6}/i.test(u.pathname);
+  return produto ? `https://www.mercadolivre.com.br${u.pathname}` : null;
+}
+
 export function ehVitrineML(url: string): boolean {
   return /mercadoli[vb]re\.com(\.[a-z]{2})?\/social\//i.test(url || "");
 }
@@ -95,7 +114,7 @@ export function ehPaginaDeProduto(url: string): boolean {
   const loja = hostDeLoja(hostDoLink(url));
   if (!loja) return false;
   if (loja === "amazon") return /\/(dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/i.test(url);
-  if (loja === "mercadolivre") return /\/p\/MLB\d+|MLB-?\d{7,}/i.test(url) && !ehVitrineML(url);
+  if (loja === "mercadolivre") return normalizarProdutoMl(url) !== null && !ehVitrineML(url);
   if (loja === "shopee") return /-i\.\d+\.\d+|\/product\/\d+\/\d+/.test(url);
   return /\/item\/\d+\.html/.test(url);
 }
@@ -192,17 +211,11 @@ function produtoUnicoNoHtml(html: string): string | null {
  * (/social/<perfil>?matt_tool=<tag dela>), nao o produto. A vitrine traz o produto em destaque
  * no card "card-featured": pega o link limpo do produto, sem a tag de ninguem.
  */
-function produtoDoHtmlDaVitrineML(htmlBruto: string): string | null {
+/** Card em destaque da vitrine: e o unico que diz qual produto o link divulga. */
+export function produtoDoHtmlDaVitrineML(htmlBruto: string): string | null {
   const html = htmlBruto.replace(/\\u002F/gi, "/");
-  // So o card "card-featured" diz qual produto o link divulga. Sem ele (produto acabou, link
-  // de vitrine geral), NAO chuta: o carrossel da vitrine muda a cada acesso e mandaria o produto errado.
-  const inicio = html.indexOf('"id":"card-featured"');
-  if (inicio < 0) return null;
-  const trecho = html.slice(inicio, inicio + 40000);
-  const m =
-    trecho.match(/"url":"(?:https?:\/\/)?((?:www\.)?mercadolivre\.com\.br\/[^"?#]*\/p\/MLB\d+)/i) ||
-    trecho.match(/"url":"(?:https?:\/\/)?((?:produto|www)\.mercadolivre\.com\.br\/MLB-\d+[^"?#]*)/i);
-  return m ? `https://${m[1]}` : null;
+  const m = html.match(/"id"\s*:\s*"card-featured"[\s\S]{0,1500}?"url"\s*:\s*"([^"]+)"/);
+  return m ? normalizarProdutoMl(m[1]) : null;
 }
 
 export async function produtoDaVitrineML(urlVitrine: string): Promise<string | null> {
@@ -235,7 +248,10 @@ export async function desencurtarUrl(urlInicial: string): Promise<string> {
       }
       continue;
     }
-    if (ehVitrineML(atual)) return produtoDoHtmlDaVitrineML(r.html) || atual;
+    // Vitrine: pelo endereco ou pelo proprio HTML (a pagina pode vir sem /social/ na URL).
+    if (ehVitrineML(atual) || r.html.includes('"id":"card-featured"')) {
+      return produtoDoHtmlDaVitrineML(r.html) || atual;
+    }
     if (!r.html) return atual;
     const proximo = proximoPuloNoHtml(r.html, atual) || produtoUnicoNoHtml(r.html);
     if (!proximo || proximo === atual) return atual;
@@ -353,10 +369,7 @@ export function normalizarTagMercadoLivre(valor?: string | null): string {
 }
 
 function produtoMlDireto(u: URL): boolean {
-  return u.protocol === "https:" && !u.username && !u.password && !u.port &&
-    /^(?:(?:www|produto)[.])?mercadolivre[.]com[.]br$/i.test(u.hostname) &&
-    /(?:^[/]MLB-[0-9]+(?:-|[/]|$)|[/]p[/]MLB[0-9]+[/]?$)/i.test(u.pathname) &&
-    !/^[/](?:social|sec)[/]/i.test(u.pathname);
+  return normalizarProdutoMl(u.toString()) !== null;
 }
 
 export function converterLinkAfiliado(
@@ -437,6 +450,8 @@ export function converterLinkAfiliado(
       // e dezenas de parametros de SERP. Nada disso e necessario para creditar:
       // o ML olha matt_word + matt_tool. Reconstroi a URL do zero, sem hash.
       const limpa = new URL(u.origin + u.pathname);
+      const anuncio = (u.searchParams.get("pdp_filters") || "").match(/^item_id:(MLB\d+)$/)?.[1];
+      if (anuncio && /[/]up[/]MLBU\d+[/]?$/i.test(u.pathname)) limpa.searchParams.set("pdp_filters", `item_id:${anuncio}`);
       if (t.word) limpa.searchParams.set("matt_word", t.word);
       if (t.tool) limpa.searchParams.set("matt_tool", t.tool);
       return { urlAfiliado: limpa.toString(), loja, convertido: t.completa };
