@@ -81,3 +81,41 @@ test("vocabulario do plantao: limpeza e maquiagem", () => {
   assert.ok(nichos("Flash Limp - Mop Giratorio Fit, Balde 8 litros - MOP5010").includes("casa"));
   assert.ok(nichos("Lip Glitter Sabrina Sato Hello Kitty Chiclete 4ml").includes("beleza"));
 });
+
+// Itens que o plantao horario reportava sem nicho (ou no nicho errado).
+// Cada linha e um titulo real que caiu na esteira e nao foi classificado.
+test('vocabulario do plantao: casa', () => {
+  for (const t of [
+    "Aparelho de Jantar e Chá 20 peças Donna Colb",
+    "Aparelho De Jantar Chá Biona 20 Peças Cerâmica Retrô Colorido",
+    "Tinta Acrílica Anti Mofo Parede Unilar Escolha A Sua Cor!!",
+    "Tinta Eucatex Extra Piso Premium 18 Acabamento Fosco Cor Cinza Escuro",
+    "Tanque Aço Inox Monobloco 50x45cm Atikum Prata Escovado",
+    "Repelente Elétrico Líquido Sbp 45 Noites Novo Aparelho + Refil",
+  ]) assert.ok(nichos(t).includes("casa"), `esperava casa em: ${t} -> ${nichos(t)}`);
+});
+
+test('vocabulario do plantao: bebes', () => {
+  for (const t of [
+    "Assento de Elevação Cosco Clippy 15 a 36kg",
+    "Lápis De Cor Mega Soft Color - 12 Cores - Tris",
+    "Gel Dental Cocoricó Tutti-Frutti com flúor Bifuto 90g",
+  ]) assert.ok(nichos(t).includes("bebes"), `esperava bebes em: ${t} -> ${nichos(t)}`);
+});
+
+test('salgadinho e energetico sao mercado, nunca beleza', () => {
+  for (const t of [
+    "Pringles Pack Promo Salgadinho de Batata Frita 3 Sabores",
+    "Energético Monster Ultra, 473ml, Pack com 6 Unidades",
+  ]) {
+    const r = nichos(t);
+    assert.ok(r.includes("mercado"), `esperava mercado em: ${t} -> ${r}`);
+    assert.ok(!r.includes("beleza"), `nao deveria ser beleza: ${t} -> ${r}`);
+  }
+});
+
+// Sem preco confiavel o item nao ganha nicho de proposito: se ganhasse,
+// sairia com valor errado no grupo. So destrava quando a coleta corrigir o preco.
+test('Neslac com preco quebrado continua sem nicho', () => {
+  assert.deepEqual(nichos("Composto Lácteo Neslac Comfor Zero Lactose 700g"), []);
+});

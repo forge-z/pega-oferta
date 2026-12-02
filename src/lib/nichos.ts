@@ -75,6 +75,10 @@ export const NICHOS: Nicho[] = [
       "rack", "escrivaninha", "buffet", "sofa-cama",
       "degrau", "degraus", "step dots", "pingadeira", "torneira",
       "omo", "lava-roupas", "lava roupas", "mop", "balde", "sabao em po", "amaciante",
+      // casa: itens do plantao que ficavam sem nicho
+      "aparelho de jantar", "jogo de jantar", "aparelho de cha", "aparelho de chá", "jogo de cha", "jogo de chá",
+      "tinta acrilica", "tinta acrílica", "tinta eucatex", "tinta esmalte", "tinta latex", "tinta látex", "tinta para parede", "tinta de parede", "eucatex",
+      "tanque", "aco inox", "aço inox", "repelente", "sbp",
     ],
     fontes: [
       promobit("eletrodomesticos", "Eletrodomésticos"),
@@ -133,6 +137,10 @@ export const NICHOS: Nicho[] = [
       // "bebe!" inteira: prefixo pegava "bebedouro"/"bebedor" (bebes vira bebe pela reducao)
       "bebe!", "fralda", "pampers", "huggies", "infantil", "infantis", "infancia", "criancas", "reborn", "buba", "nuk!", "mictorio", "mictório", "garrafinha", "cadeira para auto", "cadeira auto", "bebe conforto", "lencos umedecidos", "lenco umedecido", "fraldas", "chupetas", "mamadeiras", "macacoes", "toalhas umedecidas", "carrinhos de bebe", "crianca", "brinquedo", "lego", "boneca", "barbie",
       "hot wheels", "carrinho de bebe", "mamadeira", "chupeta", "lenco umedecido", "berco", "cadeirinha",
+      // bebes: gel dental e papelaria infantil nao tinham vocabulario
+      "assento de elevacao", "assento de elevação", "cosco",
+      "gel dental", "cocorico", "cocoricó",
+      "lapis de cor", "lápis de cor",
       "fisher-price", "mega bloks",
       // brinquedos que nao traziam o vocabulario de bebe e ficavam sem nicho
       "massinha",
@@ -183,6 +191,8 @@ export const NICHOS: Nicho[] = [
       "biscoito", "bolacha", "cafe!", "capsula", "chocolate", "cerveja", "vinho", "vodka", "whisky", "gin!",
       "refrigerante", "leite", "arroz", "feijao", "azeite", "acucar", "sabao", "lava roupas", "detergente",
       "papel higienico", "amaciante", "nescau", "nescafe", "oreo", "heineken",
+      // mercado: salgadinho e energetico caem aqui, nao em beleza
+      "pringles", "salgadinho", "batata frita", "energetico", "energético", "monster ultra",
     ],
     fontes: [promobit("supermercado-e-delivery", "Supermercado"), promobit("bebidas", "Bebidas")],
   },
